@@ -1,4 +1,4 @@
-name: Publish Production Update
+name: Publish Preview Update
 
 on:
   push:
@@ -11,4 +11,4 @@ jobs:
     type: update
     params:
       platform: all
-      channel: production
+      channel: preview
