@@ -85,7 +85,16 @@ export default function LoginScreen() {
       password: pin,
     });
     if (authError || !auth.user) {
-      setError("Username atau PIN salah");
+      const msg = authError?.message || "";
+      if (msg.includes("Invalid login credentials")) {
+        setError("Username atau PIN salah");
+      } else if (msg.includes("Email logins are temporarily blocked") || msg.includes("blocked")) {
+        setError("PIN salah berkali-kali. Akun diblokir sementara, coba lagi nanti.");
+      } else if (msg.includes("Too many requests") || msg.includes("rate limit")) {
+        setError("Terlalu banyak percobaan. Silakan tunggu beberapa saat.");
+      } else {
+        setError(msg || "Username atau PIN salah");
+      }
       setPin("");
       setLoading(false);
       return;
