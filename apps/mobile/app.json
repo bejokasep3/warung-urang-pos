@@ -61,6 +61,12 @@
         "projectId": "85c8b6ad-26b2-4437-96dc-60b528ca9ab6"
       }
     },
-    "owner": "bejokasep3"
+    "owner": "bejokasep3",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/85c8b6ad-26b2-4437-96dc-60b528ca9ab6"
+    }
   }
 }
