@@ -1,0 +1,13 @@
+{
+  "name": "pos-kita",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "web": "npm run dev --workspace apps/web",
+    "mobile": "npm --prefix apps/mobile run start"
+  }
+}
