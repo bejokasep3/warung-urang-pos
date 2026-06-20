@@ -8,9 +8,19 @@ import type { Database } from "@pos-kita/shared";
 // AsyncStorage hanya dipakai di runtime device/browser.
 const isRuntime = typeof window !== "undefined";
 
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.warn(
+    "WARNING: EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY is missing! " +
+    "The app will fall back to placeholders to prevent startup crash."
+  );
+}
+
 export const supabase = createClient<Database>(
-  process.env.EXPO_PUBLIC_SUPABASE_URL!,
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
+  supabaseUrl || "https://placeholder-url-to-prevent-startup-crash.supabase.co",
+  supabaseAnonKey || "placeholder-key",
   {
     auth: {
       ...(isRuntime ? { storage: AsyncStorage } : {}),
