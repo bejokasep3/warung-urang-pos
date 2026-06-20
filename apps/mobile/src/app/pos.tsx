@@ -30,7 +30,6 @@ type ShiftTx = {
   note: string | null;
   transaction_items: { product_name: string; qty: number }[];
 };
-type PendingTx = { id: string; total: number; note: string | null; created_at: string };
 
 function formatElapsed(startedAt: string): string {
   const total = Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000));
@@ -50,7 +49,6 @@ export default function PosScreen() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [txs, setTxs] = useState<ShiftTx[]>([]);
-  const [pending, setPending] = useState<PendingTx[]>([]);
   const [elapsed, setElapsed] = useState("00:00:00");
   const [loading, setLoading] = useState(true);
 
@@ -66,8 +64,6 @@ export default function PosScreen() {
   const [saving, setSaving] = useState(false);
 
   const [txModalVisible, setTxModalVisible] = useState(false);
-  const [pendingModalVisible, setPendingModalVisible] = useState(false);
-  const [assignTarget, setAssignTarget] = useState<PendingTx | null>(null);
   const [feedback, setFeedback] = useState("");
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -78,21 +74,13 @@ export default function PosScreen() {
   }, []);
 
   const refreshData = useCallback(async (shiftId: string) => {
-    const [txRes, pendingRes] = await Promise.all([
-      supabase
-        .from("transactions")
-        .select("id, total, status, source, payment_method, created_at, note, transaction_items(product_name, qty)")
-        .eq("shift_id", shiftId)
-        .order("created_at", { ascending: false })
-        .limit(50),
-      supabase
-        .from("transactions")
-        .select("id, total, note, created_at")
-        .eq("status", "pending_review")
-        .order("created_at", { ascending: false }),
-    ]);
-    setTxs((txRes.data as unknown as ShiftTx[]) ?? []);
-    setPending((pendingRes.data as PendingTx[]) ?? []);
+    const { data } = await supabase
+      .from("transactions")
+      .select("id, total, status, source, payment_method, created_at, note, transaction_items(product_name, qty)")
+      .eq("shift_id", shiftId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    setTxs((data as unknown as ShiftTx[]) ?? []);
   }, []);
 
   useEffect(() => {
@@ -277,22 +265,7 @@ export default function PosScreen() {
     if (shift) refreshData(shift.id);
   }
 
-  async function assignPending(product: Product) {
-    if (!assignTarget || !shift) return;
-    const { error } = await supabase.rpc("assign_pending_transaction", {
-      p_tx_id: assignTarget.id,
-      p_product_id: product.id,
-      p_qty: 1,
-    });
-    if (error) {
-      showFeedback(`Gagal: ${error.message}`);
-      return;
-    }
-    showFeedback(`✓ Dikategorikan: ${product.name}`);
-    setAssignTarget(null);
-    setPendingModalVisible(false);
-    refreshData(shift.id);
-  }
+
 
   if (loading || !shift) {
     return (
@@ -320,14 +293,6 @@ export default function PosScreen() {
         <TouchableOpacity style={styles.actionBtn} onPress={() => setTxModalVisible(true)}>
           <Text style={styles.actionBtnText}>Riwayat</Text>
         </TouchableOpacity>
-        {pending.length > 0 && (
-          <TouchableOpacity
-            style={[styles.actionBtn, styles.actionBtnWarning]}
-            onPress={() => setPendingModalVisible(true)}
-          >
-            <Text style={styles.actionBtnWarningText}>Review ({pending.length})</Text>
-          </TouchableOpacity>
-        )}
         <View style={{ flex: 1 }} />
         <TouchableOpacity
           style={[styles.actionBtn, styles.actionBtnDanger]}
@@ -623,62 +588,6 @@ export default function PosScreen() {
             <TouchableOpacity style={styles.btnSecondary} onPress={() => setTxModalVisible(false)}>
               <Text style={styles.btnSecondaryText}>Tutup</Text>
             </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Modal review transaksi webhook */}
-      <Modal visible={pendingModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.sheet, { maxHeight: "75%" }]}>
-            {assignTarget ? (
-              <>
-                <Text style={styles.sheetTitle}>Pilih produk untuk:</Text>
-                <View style={styles.pendingBox}>
-                  <Text style={styles.txMeta} numberOfLines={3}>{assignTarget.note ?? "—"}</Text>
-                  <Text style={styles.sheetPrice}>{formatIDR(Number(assignTarget.total))}</Text>
-                </View>
-                <FlatList
-                  data={products}
-                  keyExtractor={(p) => p.id}
-                  renderItem={({ item }) => (
-                    <TouchableOpacity style={styles.txRow} onPress={() => assignPending(item)}>
-                      <Text style={[styles.txName, { flex: 1 }]}>{item.name}</Text>
-                      <Text style={styles.txMeta}>{formatIDR(Number(item.price))}</Text>
-                    </TouchableOpacity>
-                  )}
-                />
-                <TouchableOpacity style={styles.btnSecondary} onPress={() => setAssignTarget(null)}>
-                  <Text style={styles.btnSecondaryText}>Kembali</Text>
-                </TouchableOpacity>
-              </>
-            ) : (
-              <>
-                <Text style={styles.sheetTitle}>Transaksi Belum Dikenali</Text>
-                <Text style={styles.txMeta}>
-                  Transaksi otomatis dari webhook yang belum diketahui produknya. Pilih untuk mengategorikan.
-                </Text>
-                <FlatList
-                  data={pending}
-                  keyExtractor={(t) => t.id}
-                  ListEmptyComponent={<Text style={styles.empty}>Tidak ada</Text>}
-                  renderItem={({ item }) => (
-                    <TouchableOpacity style={styles.txRow} onPress={() => setAssignTarget(item)}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.txName} numberOfLines={2}>{item.note ?? "—"}</Text>
-                        <Text style={styles.txMeta}>
-                          {new Date(item.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                        </Text>
-                      </View>
-                      <Text style={styles.txTotal}>{formatIDR(Number(item.total))}</Text>
-                    </TouchableOpacity>
-                  )}
-                />
-                <TouchableOpacity style={styles.btnSecondary} onPress={() => setPendingModalVisible(false)}>
-                  <Text style={styles.btnSecondaryText}>Tutup</Text>
-                </TouchableOpacity>
-              </>
-            )}
           </View>
         </View>
       </Modal>

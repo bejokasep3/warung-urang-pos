@@ -322,11 +322,12 @@ Deno.serve(async (req: Request) => {
   const typeField = pickStr(payload, ["type", "product", "jenis", "kategori"]);
   let product: Product | null = typeField ? matchProductByType(productList, typeField) : null;
   let matchedRuleId: string | null = null;
+  let matchedRulePaymentMethod: string | null = null;
 
   if (!product) {
     const { data: rules } = await supabase
       .from("webhook_rules")
-      .select("id, pattern, product_id")
+      .select("id, pattern, product_id, payment_method")
       .eq("is_active", true)
       .eq("branch_id", branchId)
       .order("priority", { ascending: true });
@@ -334,7 +335,11 @@ Deno.serve(async (req: Request) => {
       try {
         if (new RegExp(rule.pattern, "i").test(text)) {
           product = productList.find((p) => p.id === rule.product_id) ?? null;
-          if (product) { matchedRuleId = rule.id; break; }
+          if (product) {
+            matchedRuleId = rule.id;
+            matchedRulePaymentMethod = rule.payment_method;
+            break;
+          }
         }
       } catch { /* pattern invalid */ }
     }
@@ -422,6 +427,7 @@ Deno.serve(async (req: Request) => {
   const note = (problemNote + text).slice(0, 500);
   let txId: string | null = null;
   let status: "matched" | "unmatched" = "unmatched";
+  const paymentMethod = matchedRulePaymentMethod ?? "cash";
 
   if (confirmed && productId) {
     const { data: tx, error } = await supabase
@@ -434,7 +440,7 @@ Deno.serve(async (req: Request) => {
         status: "confirmed",
         segment: "konter",
         total,
-        payment_method: sourceId ? "transfer" : "other",
+        payment_method: paymentMethod,
         note,
         source_id: sourceId,
         customer_ref: customerRef,
@@ -464,7 +470,7 @@ Deno.serve(async (req: Request) => {
         status: "pending_review",
         segment: "konter",
         total: amount ?? 0,
-        payment_method: sourceId ? "transfer" : "other",
+        payment_method: paymentMethod,
         note,
         source_id: sourceId,
         customer_ref: customerRef,
