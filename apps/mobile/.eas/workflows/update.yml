@@ -1,0 +1,14 @@
+name: Publish Production Update
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  publish_update:
+    name: Publish Expo OTA Update
+    type: update
+    params:
+      platform: all
+      channel: production
