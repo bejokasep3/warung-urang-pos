@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from "react-native";
-import { useNavigation, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { formatIDR, type Database } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/lib/theme";
@@ -15,7 +15,6 @@ const FIELD_SETTERS: Field[] = ["konter", "warung", "expKonter", "expWarung"];
 
 export default function EndShiftScreen() {
   const router = useRouter();
-  const navigation = useNavigation();
   const [shift, setShift] = useState<Shift | null>(null);
   const [totalSales, setTotalSales] = useState(0);
   const [txCount, setTxCount] = useState(0);
@@ -86,10 +85,8 @@ export default function EndShiftScreen() {
 
   async function handleFinish() {
     await supabase.auth.signOut();
-    navigation.reset({
-      index: 0,
-      routes: [{ name: "login" as never }],
-    });
+    router.dismissAll();
+    router.replace("/login");
   }
 
   if (!shift) {
