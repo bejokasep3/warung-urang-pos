@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { formatIDR } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/lib/theme";
@@ -10,6 +10,7 @@ type Field = "konter" | "warung";
 
 export default function OpeningCashScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { photoPath } = useLocalSearchParams<{ photoPath: string }>();
   const [konter, setKonter] = useState("");
   const [warung, setWarung] = useState("");
@@ -42,14 +43,20 @@ export default function OpeningCashScreen() {
     });
     if (rpcError) {
       if (rpcError.message.includes("shift aktif")) {
-        router.replace("/pos");
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "pos" as never }],
+        });
         return;
       }
       setError(rpcError.message);
       setLoading(false);
       return;
     }
-    router.replace("/pos");
+    navigation.reset({
+      index: 0,
+      routes: [{ name: "pos" as never }],
+    });
   }
 
   return (

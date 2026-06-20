@@ -4,7 +4,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useRouter } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
 import { usernameToEmail } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/lib/theme";
@@ -20,6 +20,7 @@ const PAD_ROWS = [
 
 export default function LoginScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
@@ -112,7 +113,10 @@ export default function LoginScreen() {
       .eq("staff_id", auth.user.id)
       .eq("status", "active")
       .maybeSingle();
-    router.replace(shift ? "/pos" : "/attendance");
+    navigation.reset({
+      index: 0,
+      routes: [{ name: (shift ? "pos" : "attendance") as never }],
+    });
   }
 
   const hasUsername = username.trim().length > 0;
