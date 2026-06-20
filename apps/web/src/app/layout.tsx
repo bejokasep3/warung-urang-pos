@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "POS-KITA Admin",
+  title: "WARUNG-URANG Admin",
   description: "Panel admin POS warung & konter",
 };
 

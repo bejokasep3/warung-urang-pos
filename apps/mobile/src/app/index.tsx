@@ -32,7 +32,7 @@ export default function Gate() {
   return (
     <View style={styles.container}>
       <ActivityIndicator size="large" color={colors.primary} />
-      <Text style={styles.text}>POS-KITA</Text>
+      <Text style={styles.text}>WARUNG-URANG</Text>
     </View>
   );
 }

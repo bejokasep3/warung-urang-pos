@@ -1,4 +1,4 @@
-export const APP_NAME = "POS-KITA";
+export const APP_NAME = "WARUNG-URANG";
 
 /** Domain sintetis untuk auth username+PIN via Supabase Auth. */
 export const AUTH_EMAIL_DOMAIN = "pos.local";

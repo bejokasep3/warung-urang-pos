@@ -125,7 +125,7 @@ export default function LoginScreen() {
           <Text style={styles.logoMarkText}>POS</Text>
         </View>
         <View style={styles.brandText}>
-          <Text style={styles.appName}>POS-KITA</Text>
+          <Text style={styles.appName}>WARUNG-URANG</Text>
           <Text style={styles.appSub}>KASIR STAFF</Text>
         </View>
       </View>
