@@ -200,6 +200,7 @@ export default function PosScreen() {
   const isPreset = mode === "preset";
   const isFixed = mode === "fixed";
   const isTarik = saleProduct?.balance_effect === "credit"; // tarik tunai
+  const isTokenListrik = saleProduct?.category === "Token Listrik";
 
   const saleAmount = Number(amountStr.replace(/\D/g, "")) || 0;
   const saleFee = isOpenAmount && saleProduct ? calcFee(saleProduct.id, saleAmount) : 0;
@@ -424,28 +425,30 @@ export default function PosScreen() {
                   </View>
 
                   {/* Input modal aktual — opsional, pra-isi dari cost opsi */}
-                  <View style={styles.costRow}>
-                    <TouchableOpacity
-                      style={[styles.costBox, costInputActive && styles.costBoxActive]}
-                      onPress={() => setCostInputActive(true)}
-                    >
-                      <Text style={styles.costBoxLabel}>MODAL (opsional)</Text>
-                      <Text style={styles.costBoxValue}>
-                        {costStr ? formatIDR(Number(costStr)) : selectedOption ? formatIDR(Number(selectedOption.cost)) : "—"}
-                      </Text>
-                      {costStr === "" && selectedOption && Number(selectedOption.cost) > 0 && (
-                        <Text style={styles.costBoxHint}>dari data produk</Text>
-                      )}
-                    </TouchableOpacity>
-                    {costStr !== "" && (
+                  {!isTokenListrik && (
+                    <View style={styles.costRow}>
                       <TouchableOpacity
-                        style={styles.costClear}
-                        onPress={() => { setCostStr(""); setCostInputActive(false); }}
+                        style={[styles.costBox, costInputActive && styles.costBoxActive]}
+                        onPress={() => setCostInputActive(true)}
                       >
-                        <Text style={styles.costClearText}>reset</Text>
+                        <Text style={styles.costBoxLabel}>MODAL (opsional)</Text>
+                        <Text style={styles.costBoxValue}>
+                          {costStr ? formatIDR(Number(costStr)) : selectedOption ? formatIDR(Number(selectedOption.cost)) : "—"}
+                        </Text>
+                        {costStr === "" && selectedOption && Number(selectedOption.cost) > 0 && (
+                          <Text style={styles.costBoxHint}>dari data produk</Text>
+                        )}
                       </TouchableOpacity>
-                    )}
-                  </View>
+                      {costStr !== "" && (
+                        <TouchableOpacity
+                          style={styles.costClear}
+                          onPress={() => { setCostStr(""); setCostInputActive(false); }}
+                        >
+                          <Text style={styles.costClearText}>reset</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  )}
                   {costInputActive && (
                     <NumPad onDigit={appendDigit} onDelete={deleteDigit} />
                   )}

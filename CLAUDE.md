@@ -83,6 +83,8 @@ Read-only, semua cabang. KPI bulan ini, AreaChart 30 hari, split warung/konter, 
 
 ## Aturan kerja
 
+- **Wajib Rencana Implementasi (`implementation_plan.md`)**: Selama masa trial/live testing ini, semua perubahan, fix, atau modifikasi skema database wajib membuat Rencana Implementasi terlebih dahulu dan disetujui user sebelum mulai coding/eksekusi.
+- **Pemisahan Database (Dev vs Live)**: Dilarang keras melakukan test lokal, input data uji coba, atau migrasi langsung ke database live/produksi (`xcxfafvkzorevpoeozjf`). Gunakan database development terpisah (project Supabase dev gratis atau local Docker). Pastikan file `.env` lokal mengarah ke database dev. Setelah testing lokal oke, push ke GitHub, baru apply ke live.
 - **Pahami maksud user dulu sebelum eksekusi — jangan bikin asumsi sendiri.**
 - JANGAN jalankan/preview app mobile sendiri — **user yang test di HP**-nya.
 - JANGAN edit file ber-karakter non-ASCII via PowerShell `Set-Content`/`Get-Content` (mojibake `Â`/`Ã—`). Pakai tool Edit/Write, atau `[IO.File]::WriteAllText` dengan UTF8 eksplisit.
