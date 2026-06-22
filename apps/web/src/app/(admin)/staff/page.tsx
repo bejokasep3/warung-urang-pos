@@ -80,6 +80,15 @@ export default function StaffPage() {
   const [shiftDetails, setShiftDetails] = useState<Record<string, ShiftDetails>>({});
   const [detailsLoading, setDetailsLoading] = useState<string | null>(null);
 
+  // Daily Shifts history under Ranking Shift
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const d = new Date();
+    const offset = d.getTimezoneOffset();
+    const localDate = new Date(d.getTime() - offset * 60 * 1000);
+    return localDate.toISOString().split("T")[0];
+  });
+  const [dailyShifts, setDailyShifts] = useState<(Shift & { photoUrl?: string | null })[] | null>(null);
+
   // Edit Shift
   const [editShift, setEditShift] = useState<Shift | null>(null);
   const [editOpening, setEditOpening] = useState("");
@@ -113,6 +122,36 @@ export default function StaffPage() {
     setLeaderboard((data as LeaderRow[]) ?? []);
   }, [rankDays, branchId]);
 
+  const loadDailyShifts = useCallback(async () => {
+    if (!branchId || !selectedDate) return;
+    setDailyShifts(null);
+    const sb = supabase();
+    const startOfDay = new Date(`${selectedDate}T00:00:00`);
+    const endOfDay = new Date(`${selectedDate}T23:59:59.999`);
+    const { data, error } = await sb
+      .from("shifts")
+      .select("*")
+      .eq("branch_id", branchId)
+      .gte("started_at", startOfDay.toISOString())
+      .lte("started_at", endOfDay.toISOString())
+      .order("started_at", { ascending: false });
+    if (error) {
+      console.error(error);
+      setDailyShifts([]);
+      return;
+    }
+    const withPhotos = await Promise.all(
+      (data ?? []).map(async (s) => {
+        if (!s.attendance_photo_path) return { ...s, photoUrl: null };
+        const { data: signed } = await sb.storage
+          .from("attendance")
+          .createSignedUrl(s.attendance_photo_path, 3600);
+        return { ...s, photoUrl: signed?.signedUrl ?? null };
+      })
+    );
+    setDailyShifts(withPhotos);
+  }, [branchId, selectedDate]);
+
   useEffect(() => {
     load();
   }, [load]);
@@ -120,6 +159,10 @@ export default function StaffPage() {
   useEffect(() => {
     loadLeaderboard();
   }, [loadLeaderboard]);
+
+  useEffect(() => {
+    loadDailyShifts();
+  }, [loadDailyShifts]);
 
   function openCreate() {
     setForm(emptyForm);
@@ -261,6 +304,9 @@ export default function StaffPage() {
     setShifts((prev) =>
       prev ? prev.map((s) => (s.id === editShift.id ? { ...s, ...(updated as Shift), photoUrl: s.photoUrl } : s)) : null
     );
+    setDailyShifts((prev) =>
+      prev ? prev.map((s) => (s.id === editShift.id ? { ...s, ...(updated as Shift), photoUrl: s.photoUrl } : s)) : null
+    );
     setEditShift(null);
   }
 
@@ -359,6 +405,201 @@ export default function StaffPage() {
               ))}
             </tbody>
           </table>
+        )}
+      </Card>
+
+      <Card
+        title="Riwayat Shift Harian"
+        action={
+          <Input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="w-40 py-1 text-xs"
+          />
+        }
+      >
+        {!dailyShifts ? (
+          <Spinner />
+        ) : dailyShifts.length === 0 ? (
+          <EmptyState message="Tidak ada aktivitas shift pada tanggal ini" />
+        ) : (
+          <div className="space-y-3">
+            {dailyShifts.map((s) => {
+              const isExpanded = expandedShiftId === s.id;
+              const staffName = profiles?.find(p => p.id === s.staff_id)?.display_name ?? s.staff_id;
+              return (
+                <div
+                  key={s.id}
+                  className="flex flex-col rounded-none border border-zinc-800 p-3 hover:border-zinc-700 cursor-pointer"
+                  onClick={() => toggleShiftExpand(s)}
+                >
+                  <div className="flex items-start gap-3">
+                    {s.photoUrl ? (
+                      <button onClick={(e) => { e.stopPropagation(); setPhotoView(s.photoUrl!); }} title="Lihat foto absen">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={s.photoUrl} alt="Absen" className="h-12 w-12 cursor-zoom-in object-cover" />
+                      </button>
+                    ) : (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-none bg-zinc-800 text-[10px] text-zinc-500">
+                        No foto
+                      </div>
+                    )}
+                    <div className="flex-1 text-sm">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <p className="font-semibold text-emerald-400">
+                            {staffName}
+                          </p>
+                          {s.status === "closed" && (
+                            <Button
+                              variant="ghost"
+                              className="text-[10px] text-emerald-500 hover:bg-emerald-500/10 px-1 py-0.5 h-auto rounded-none"
+                              onClick={(e) => handleStartEditShift(s, e)}
+                            >
+                              Edit Shift
+                            </Button>
+                          )}
+                        </div>
+                        <Badge color={s.status === "active" ? "green" : "gray"}>
+                          {s.status === "active" ? "Aktif" : "Selesai"}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-zinc-500">
+                        {new Date(s.started_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                        {" — "}
+                        {s.ended_at
+                          ? new Date(s.ended_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+                          : "sekarang"}
+                      </p>
+                      {s.status === "closed" && (
+                        <div className="mt-1 space-y-0.5 text-xs text-zinc-400">
+                          <CashLine
+                            label="Konter"
+                            opening={Number(s.opening_cash)}
+                            closing={Number(s.closing_cash ?? 0)}
+                            variance={s.cash_variance === null ? null : Number(s.cash_variance)}
+                          />
+                          <CashLine
+                            label="Warung"
+                            opening={Number(s.opening_cash_warung)}
+                            closing={Number(s.closing_cash_warung ?? 0)}
+                            variance={s.cash_variance_warung === null ? null : Number(s.cash_variance_warung)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-3 border-t border-zinc-800 pt-3 space-y-3">
+                      {detailsLoading === s.id ? (
+                        <Spinner />
+                      ) : shiftDetails[s.id] ? (
+                        <>
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div className="bg-zinc-800/40 p-2">
+                              <p className="text-zinc-500 font-semibold">KONTER CASH SALES</p>
+                              <p className="font-bold text-sm">
+                                {formatIDR(
+                                  shiftDetails[s.id].transactions
+                                    .filter((t) => t.status === "confirmed" && t.payment_method === "cash" && t.segment === "konter")
+                                    .reduce((sum, t) => sum + Number(t.total), 0)
+                                )}
+                              </p>
+                            </div>
+                            <div className="bg-zinc-800/40 p-2">
+                              <p className="text-zinc-500 font-semibold">WARUNG CASH SALES</p>
+                              <p className="font-bold text-sm">
+                                {formatIDR(
+                                  shiftDetails[s.id].transactions
+                                    .filter((t) => t.status === "confirmed" && t.payment_method === "cash" && t.segment === "warung")
+                                    .reduce((sum, t) => sum + Number(t.total), 0)
+                                )}
+                              </p>
+                            </div>
+                            <div className="bg-zinc-800/40 p-2">
+                              <p className="text-zinc-500 font-semibold">TOTAL PENGELUARAN (KONTER/WARUNG)</p>
+                              <p className="font-bold text-sm">
+                                {formatIDR(Number(s.expense_konter) + Number(s.expense_warung))}
+                              </p>
+                            </div>
+                            <div className="bg-zinc-800/40 p-2">
+                              <p className="text-zinc-500 font-semibold">EXPECTED CASH IN HAND</p>
+                              <p className="font-bold text-sm">
+                                {formatIDR(Number(s.expected_cash ?? 0) + Number(s.expected_cash_warung ?? 0))}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">Daftar Transaksi ({shiftDetails[s.id].transactions.length})</p>
+                            {shiftDetails[s.id].transactions.length === 0 ? (
+                              <p className="text-xs text-zinc-600 italic">Tidak ada transaksi</p>
+                            ) : (
+                              <div className="max-h-40 overflow-y-auto border border-zinc-800 text-[11px] divide-y divide-zinc-800">
+                                {shiftDetails[s.id].transactions.map((t) => (
+                                  <div key={t.id} className="flex justify-between p-1.5 hover:bg-zinc-800/20" onClick={(e) => e.stopPropagation()}>
+                                    <div className="flex-1">
+                                      <p className="font-medium text-zinc-300">
+                                        {t.transaction_items.map((i: any) => `${i.product_name} x${i.qty}`).join(", ") || t.note}
+                                      </p>
+                                      <p className="text-[10px] text-zinc-500">
+                                        {new Date(t.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                                        {` · ${t.payment_method}`}
+                                        {t.customer_ref ? ` · Ref: ${t.customer_ref}` : ""}
+                                        {t.deposit_sources?.name ? ` · Source: ${t.deposit_sources.name}` : ""}
+                                      </p>
+                                    </div>
+                                    <div className="text-right ml-2 shrink-0">
+                                      <p className={`font-semibold ${t.status === "voided" ? "line-through text-zinc-600" : "text-zinc-300"}`}>
+                                        {formatIDR(Number(t.total))}
+                                      </p>
+                                      <span className={`text-[9px] uppercase font-bold ${
+                                        t.status === "confirmed" ? "text-emerald-500" : t.status === "voided" ? "text-red-500" : "text-amber-500"
+                                      }`}>
+                                        {t.status}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">Mutasi Saldo Dompet ({shiftDetails[s.id].mutations.length})</p>
+                            {shiftDetails[s.id].mutations.length === 0 ? (
+                              <p className="text-xs text-zinc-600 italic">Tidak ada mutasi saldo</p>
+                            ) : (
+                              <div className="max-h-40 overflow-y-auto border border-zinc-800 text-[11px] divide-y divide-zinc-800">
+                                {shiftDetails[s.id].mutations.map((m) => (
+                                  <div key={m.id} className="flex justify-between p-1.5 hover:bg-zinc-800/20" onClick={(e) => e.stopPropagation()}>
+                                    <div className="flex-1">
+                                      <p className="font-medium text-zinc-300">
+                                        {m.deposit_sources?.name}
+                                      </p>
+                                      <p className="text-[10px] text-zinc-500">
+                                        {new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                                        {m.note ? ` · ${m.note}` : ""}
+                                      </p>
+                                    </div>
+                                    <span className={`font-semibold shrink-0 ml-2 ${Number(m.amount) < 0 ? "text-red-400" : "text-emerald-400"}`}>
+                                      {Number(m.amount) > 0 ? "+" : ""}{formatIDR(Number(m.amount))}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         )}
       </Card>
 
