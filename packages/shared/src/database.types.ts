@@ -641,10 +641,10 @@ export type Database = {
           created_at?: string
           id?: string
           product_id?: string | null
-          product_name?: string
+          product_name: string
           qty?: number
           stock_applied?: boolean
-          transaction_id?: string
+          transaction_id: string
           unit_cost?: number
           unit_price?: number
         }
@@ -1029,6 +1029,12 @@ export type Database = {
           status: Database["public"]["Enums"]["tx_status"]
           total: number
         }
+        SetofOptions: {
+          from: "*"
+          to: "transactions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       current_branch: { Args: never; Returns: string }
       fund_emoney: {
@@ -1143,6 +1149,24 @@ export type Database = {
           total_tx: number
         }[]
       }
+      staff_topup_deposit_from_cash: {
+        Args: {
+          p_amount: number
+          p_cash_kind: string
+          p_fee?: number
+          p_to_source_id: string
+        }
+        Returns: undefined
+      }
+      staff_transfer_deposit: {
+        Args: {
+          p_amount: number
+          p_fee?: number
+          p_from_source_id: string
+          p_to_source_id: string
+        }
+        Returns: undefined
+      }
       start_shift: {
         Args: {
           p_opening_cash: number
@@ -1168,6 +1192,12 @@ export type Database = {
           staff_id: string
           started_at: string
           status: Database["public"]["Enums"]["shift_status"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shifts"
+          isOneToOne: true
+          isSetofReturn: false
         }
       }
       treasury_overview: {

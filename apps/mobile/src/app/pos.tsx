@@ -67,6 +67,19 @@ export default function PosScreen() {
   const [feedback, setFeedback] = useState("");
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Modal Mutasi/Pindah Saldo
+  const [mutationModalVisible, setMutationModalVisible] = useState(false);
+  const [mutationType, setMutationType] = useState<"wallet" | "cash">("wallet");
+  const [mutFrom, setMutFrom] = useState<string | null>(null); // wallet id or cash source ('laci' | 'brankas')
+  const [mutTo, setMutTo] = useState<string | null>(null); // wallet id
+  const [mutAmount, setMutAmount] = useState("");
+  const [mutFee, setMutFee] = useState("");
+  const [mutationSaving, setMutationSaving] = useState(false);
+
+  // Input biaya transfer open_amount
+  const [transferFeeStr, setTransferFeeStr] = useState("");
+  const [feeInputActive, setFeeInputActive] = useState(false);
+
   const showFeedback = useCallback((msg: string) => {
     setFeedback(msg);
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
@@ -157,10 +170,90 @@ export default function PosScreen() {
     setAmountStr("");
     setCostStr("");
     setCostInputActive(false);
+    setTransferFeeStr("");
+    setFeeInputActive(false);
     setSelectedOption(null);
     // Pra-isi sumber dari deposit_source_id produk jika ada
     setSelectedSource(product.deposit_source_id ?? null);
     setPayment("cash");
+  }
+
+  function openMutationModal() {
+    setMutationType("wallet");
+    setMutFrom(null);
+    setMutTo(null);
+    setMutAmount("");
+    setMutFee("");
+    setMutationSaving(false);
+    setMutationModalVisible(true);
+  }
+
+  async function submitMutation() {
+    if (mutationSaving) return;
+    
+    const amount = Number(mutAmount.replace(/\D/g, "")) || 0;
+    const fee = Number(mutFee.replace(/\D/g, "")) || 0;
+
+    if (amount <= 0) {
+      showFeedback("Gagal: Nominal harus lebih dari 0");
+      return;
+    }
+    if (!mutTo) {
+      showFeedback("Gagal: Pilih dompet tujuan");
+      return;
+    }
+
+    setMutationSaving(true);
+
+    if (mutationType === "wallet") {
+      if (!mutFrom) {
+        showFeedback("Gagal: Pilih dompet asal");
+        setMutationSaving(false);
+        return;
+      }
+      if (mutFrom === mutTo) {
+        showFeedback("Gagal: Dompet asal dan tujuan tidak boleh sama");
+        setMutationSaving(false);
+        return;
+      }
+
+      const { error } = await supabase.rpc("staff_transfer_deposit", {
+        p_from_source_id: mutFrom,
+        p_to_source_id: mutTo,
+        p_amount: amount,
+        p_fee: fee,
+      });
+
+      setMutationSaving(false);
+      if (error) {
+        showFeedback(`Gagal: ${error.message}`);
+        return;
+      }
+      showFeedback(`✓ Transfer berhasil dicatat`);
+    } else {
+      if (!mutFrom || (mutFrom !== "laci" && mutFrom !== "brankas")) {
+        showFeedback("Gagal: Pilih sumber kas");
+        setMutationSaving(false);
+        return;
+      }
+
+      const { error } = await supabase.rpc("staff_topup_deposit_from_cash", {
+        p_to_source_id: mutTo,
+        p_cash_kind: mutFrom,
+        p_amount: amount,
+        p_fee: fee,
+      });
+
+      setMutationSaving(false);
+      if (error) {
+        showFeedback(`Gagal: ${error.message}`);
+        return;
+      }
+      showFeedback(`✓ Top up dari kas ${mutFrom} berhasil dicatat`);
+    }
+
+    setMutationModalVisible(false);
+    if (shift) refreshData(shift.id);
   }
 
   /** Hitung biaya admin produk nominal bebas dari aturan range (untuk preview). */
@@ -180,6 +273,11 @@ export default function PosScreen() {
         const next = (prev + value).replace(/^0+/, "");
         return next.length > 9 ? prev : next;
       });
+    } else if (feeInputActive) {
+      setTransferFeeStr((prev) => {
+        const next = (prev + value).replace(/^0+/, "");
+        return next.length > 9 ? prev : next;
+      });
     } else {
       setAmountStr((prev) => {
         const next = (prev + value).replace(/^0+/, "");
@@ -190,6 +288,8 @@ export default function PosScreen() {
   function deleteDigit() {
     if (costInputActive) {
       setCostStr((prev) => prev.slice(0, -1));
+    } else if (feeInputActive) {
+      setTransferFeeStr((prev) => prev.slice(0, -1));
     } else {
       setAmountStr((prev) => prev.slice(0, -1));
     }
@@ -241,6 +341,9 @@ export default function PosScreen() {
       if (costStr) args.p_cost = Number(costStr);
     } else if (isOpenAmount) {
       args.p_amount = saleAmount;
+      if (transferFeeStr) {
+        args.p_cost = saleAmount + Number(transferFeeStr);
+      }
     } else {
       args.p_qty = qty;
     }
@@ -293,6 +396,9 @@ export default function PosScreen() {
       <View style={styles.actionRow}>
         <TouchableOpacity style={styles.actionBtn} onPress={() => setTxModalVisible(true)}>
           <Text style={styles.actionBtnText}>Riwayat</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.actionBtn} onPress={openMutationModal}>
+          <Text style={styles.actionBtnText}>Pindah Saldo</Text>
         </TouchableOpacity>
         <View style={{ flex: 1 }} />
         <TouchableOpacity
@@ -460,11 +566,17 @@ export default function PosScreen() {
                 </>
               ) : isOpenAmount ? (
                 <>
-                  <View style={styles.amountDisplay}>
+                  <TouchableOpacity
+                    style={[styles.amountDisplay, !feeInputActive && { borderColor: colors.accent }]}
+                    onPress={() => {
+                      setFeeInputActive(false);
+                      setCostInputActive(false);
+                    }}
+                  >
                     <Text style={styles.amountDisplayLabel}>Nominal transaksi</Text>
                     <Text style={styles.amountDisplayValue}>{formatIDR(saleAmount)}</Text>
                     <Text style={styles.amountDisplayFee}>Biaya admin + {formatIDR(saleFee)}</Text>
-                  </View>
+                  </TouchableOpacity>
 
                   <Text style={styles.pickerLabel}>{isTarik ? "Bayar ke" : "Sumber dana"}</Text>
                   <View style={styles.payRow}>
@@ -494,12 +606,48 @@ export default function PosScreen() {
 
                   <View style={styles.quickRow}>
                     {[20000, 50000, 100000, 200000].map((v) => (
-                      <TouchableOpacity key={v} style={styles.quickChip} onPress={() => setAmountStr(String(v))}>
+                      <TouchableOpacity
+                        key={v}
+                        style={styles.quickChip}
+                        onPress={() => {
+                          setAmountStr(String(v));
+                          setFeeInputActive(false);
+                        }}
+                      >
                         <Text style={styles.quickChipText}>{v / 1000}rb</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
+
+                  {/* Input Biaya Admin / Transfer bank (opsional) */}
+                  <View style={styles.costRow}>
+                    <TouchableOpacity
+                      style={[styles.costBox, feeInputActive && styles.costBoxActive]}
+                      onPress={() => {
+                        setFeeInputActive(true);
+                        setCostInputActive(false);
+                      }}
+                    >
+                      <Text style={styles.costBoxLabel}>BIAYA ADMIN BANK / TRANSFER (opsional)</Text>
+                      <Text style={styles.costBoxValue}>
+                        {transferFeeStr ? formatIDR(Number(transferFeeStr)) : "—"}
+                      </Text>
+                    </TouchableOpacity>
+                    {transferFeeStr !== "" && (
+                      <TouchableOpacity
+                        style={styles.costClear}
+                        onPress={() => { setTransferFeeStr(""); setFeeInputActive(false); }}
+                      >
+                        <Text style={styles.costClearText}>reset</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
                   <NumPad onDigit={appendDigit} onDelete={deleteDigit} />
+
+                  <Text style={styles.presetProfit}>
+                    Estimasi Laba: {formatIDR(saleFee - (Number(transferFeeStr) || 0))}
+                  </Text>
                 </>
               ) : (
                 <>
@@ -591,6 +739,172 @@ export default function PosScreen() {
             <TouchableOpacity style={styles.btnSecondary} onPress={() => setTxModalVisible(false)}>
               <Text style={styles.btnSecondaryText}>Tutup</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Mutasi Saldo */}
+      <Modal
+        visible={mutationModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setMutationModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.sheet, { maxHeight: "90%" }]}>
+            <Text style={styles.sheetTitle}>Pindah / Mutasi Saldo</Text>
+
+            <ScrollView
+              style={{ flexShrink: 1 }}
+              contentContainerStyle={{ gap: 12 }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {/* Tab Selector */}
+              <View style={styles.tabRow}>
+                <TouchableOpacity
+                  style={[styles.tabBtn, mutationType === "wallet" && styles.tabBtnActive]}
+                  onPress={() => {
+                    setMutationType("wallet");
+                    setMutFrom(null);
+                    setMutTo(null);
+                  }}
+                >
+                  <Text style={[styles.tabBtnText, mutationType === "wallet" && styles.tabBtnTextActive]}>
+                    Antar Dompet
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.tabBtn, mutationType === "cash" && styles.tabBtnActive]}
+                  onPress={() => {
+                    setMutationType("cash");
+                    setMutFrom("laci");
+                    setMutTo(null);
+                  }}
+                >
+                  <Text style={[styles.tabBtnText, mutationType === "cash" && styles.tabBtnTextActive]}>
+                    Dari Kas Fisik
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {mutationType === "wallet" ? (
+                <>
+                  <Text style={styles.inputLabel}>Dompet Asal</Text>
+                  <View style={styles.payRow}>
+                    {sources.map((s) => {
+                      const active = mutFrom === s.id;
+                      return (
+                        <TouchableOpacity
+                          key={s.id}
+                          style={[styles.payChip, active && styles.payChipActive]}
+                          onPress={() => {
+                            setMutFrom(s.id);
+                            if (mutTo === s.id) setMutTo(null);
+                          }}
+                        >
+                          <Text style={[styles.payChipText, active && styles.payChipTextActive]}>{s.name}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.inputLabel}>Sumber Kas Fisik</Text>
+                  <View style={styles.payRow}>
+                    {["laci", "brankas"].map((kind) => {
+                      const active = mutFrom === kind;
+                      return (
+                        <TouchableOpacity
+                          key={kind}
+                          style={[styles.payChip, active && styles.payChipActive]}
+                          onPress={() => setMutFrom(kind)}
+                        >
+                          <Text style={[styles.payChipText, active && styles.payChipTextActive]}>
+                            {kind === "laci" ? "Laci Konter" : "Brankas Konter"}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
+
+              <Text style={styles.inputLabel}>Dompet Tujuan</Text>
+              <View style={styles.payRow}>
+                {sources
+                  .filter((s) => mutationType !== "wallet" || s.id !== mutFrom)
+                  .map((s) => {
+                    const active = mutTo === s.id;
+                    return (
+                      <TouchableOpacity
+                        key={s.id}
+                        style={[styles.payChip, active && styles.payChipActive]}
+                        onPress={() => setMutTo(s.id)}
+                      >
+                        <Text style={[styles.payChipText, active && styles.payChipTextActive]}>{s.name}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Jumlah Uang</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={mutAmount}
+                  onChangeText={setMutAmount}
+                  placeholder="Contoh: 100000"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="number-pad"
+                />
+                {mutAmount ? (
+                  <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600", marginTop: 4 }}>
+                    {formatIDR(Number(mutAmount.replace(/\D/g, "")) || 0)}
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>
+                  {mutationType === "wallet" ? "Biaya Transfer Bank (opsional)" : "Biaya Admin Top Up (opsional)"}
+                </Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={mutFee}
+                  onChangeText={setMutFee}
+                  placeholder="Contoh: 400"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="number-pad"
+                />
+                {mutFee ? (
+                  <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "600", marginTop: 4 }}>
+                    {formatIDR(Number(mutFee.replace(/\D/g, "")) || 0)}
+                  </Text>
+                ) : null}
+              </View>
+            </ScrollView>
+
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
+              <TouchableOpacity
+                style={[styles.btnSecondary, { flex: 1 }]}
+                onPress={() => setMutationModalVisible(false)}
+              >
+                <Text style={styles.btnSecondaryText}>Batal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.btnPrimary,
+                  { flex: 2 },
+                  (!mutTo || !mutFrom || !mutAmount || mutationSaving) && { opacity: 0.5 },
+                ]}
+                onPress={submitMutation}
+                disabled={!mutTo || !mutFrom || !mutAmount || mutationSaving}
+              >
+                <Text style={styles.btnPrimaryText}>{mutationSaving ? "Menyimpan..." : "OK, Catat"}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -759,5 +1073,53 @@ const styles = StyleSheet.create({
   pendingBox: {
     backgroundColor: colors.warningBg, borderRadius: 2, padding: 12,
     borderWidth: 1, borderColor: colors.warning, gap: 4,
+  },
+  inputGroup: {
+    gap: 4,
+    marginBottom: 12,
+  },
+  inputLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.textMuted,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    backgroundColor: colors.field,
+    color: colors.text,
+  },
+  tabRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 12,
+  },
+  tabBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 2,
+    paddingVertical: 10,
+    alignItems: "center",
+    backgroundColor: colors.card,
+  },
+  tabBtnActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  tabBtnText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  tabBtnTextActive: {
+    color: "#fff",
+    fontWeight: "700",
   },
 });
