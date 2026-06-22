@@ -130,6 +130,26 @@ export default function InventoryPage() {
     setMutations(data ?? []);
   }
 
+  async function handleDeleteMutation(m: Mutation) {
+    if (!window.confirm(`Hapus mutasi manual senilai ${formatIDR(Number(m.amount))}? Tindakan ini akan mengembalikan saldo dompet.`)) {
+      return;
+    }
+    setSaving(true);
+    setError("");
+    const { error: dbError } = await supabase().rpc("delete_manual_mutation", {
+      p_mutation_id: m.id,
+    });
+    setSaving(false);
+    if (dbError) {
+      setError(dbError.message);
+      return;
+    }
+    if (historySource) {
+      openHistory(historySource);
+    }
+    load();
+  }
+
   if (!physical) return <Spinner />;
 
   return (
@@ -288,6 +308,7 @@ export default function InventoryPage() {
         title={`Riwayat: ${historySource?.name ?? ""}`}
         onClose={() => setHistorySource(null)}
       >
+        {error && <p className="mb-3 text-xs text-red-400">{error}</p>}
         {!mutations ? (
           <Spinner />
         ) : mutations.length === 0 ? (
@@ -303,9 +324,25 @@ export default function InventoryPage() {
                     {m.note ? ` · ${m.note}` : ""}
                   </p>
                 </div>
-                <span className={`font-semibold ${Number(m.amount) < 0 ? "text-red-400" : "text-emerald-400"}`}>
-                  {Number(m.amount) > 0 ? "+" : ""}{formatIDR(Number(m.amount))}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className={`font-semibold ${Number(m.amount) < 0 ? "text-red-400" : "text-emerald-400"}`}>
+                    {Number(m.amount) > 0 ? "+" : ""}{formatIDR(Number(m.amount))}
+                  </span>
+                  {m.transaction_id ? (
+                    <span className="text-[10px] text-zinc-600" title="Mutasi dari transaksi kasir tidak bisa dihapus langsung.">
+                      Locked
+                    </span>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      className="text-[11px] !text-red-500 hover:!bg-red-500/10 px-1 py-0.5 h-auto rounded-none"
+                      onClick={() => handleDeleteMutation(m)}
+                      disabled={saving}
+                    >
+                      Hapus
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

@@ -28,7 +28,14 @@ type ShiftTx = {
   payment_method: PaymentMethod;
   created_at: string;
   note: string | null;
-  transaction_items: { product_name: string; qty: number }[];
+  source_id: string | null;
+  transaction_items: {
+    product_id: string | null;
+    product_name: string;
+    qty: number;
+    unit_price: number;
+    unit_cost: number;
+  }[];
 };
 
 function formatElapsed(startedAt: string): string {
@@ -80,6 +87,8 @@ export default function PosScreen() {
   const [transferFeeStr, setTransferFeeStr] = useState("");
   const [feeInputActive, setFeeInputActive] = useState(false);
 
+  const [editingTxId, setEditingTxId] = useState<string | null>(null);
+
   const showFeedback = useCallback((msg: string) => {
     setFeedback(msg);
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
@@ -89,7 +98,7 @@ export default function PosScreen() {
   const refreshData = useCallback(async (shiftId: string) => {
     const { data } = await supabase
       .from("transactions")
-      .select("id, total, status, source, payment_method, created_at, note, transaction_items(product_name, qty)")
+      .select("id, total, status, source, payment_method, created_at, note, source_id, transaction_items(product_id, product_name, qty, unit_price, unit_cost)")
       .eq("shift_id", shiftId)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -165,6 +174,7 @@ export default function PosScreen() {
   const txCount = txs.filter((t) => t.status === "confirmed").length;
 
   function openSale(product: ProductFull) {
+    setEditingTxId(null); // Reset mode edit
     setSaleProduct(product);
     setQty(1);
     setAmountStr("");
@@ -176,6 +186,48 @@ export default function PosScreen() {
     // Pra-isi sumber dari deposit_source_id produk jika ada
     setSelectedSource(product.deposit_source_id ?? null);
     setPayment("cash");
+  }
+
+  function startEditTx(tx: ShiftTx) {
+    // 1. Close history modal
+    setTxModalVisible(false);
+
+    // 2. Set editing transaction ID
+    setEditingTxId(tx.id);
+
+    // 3. Find the item
+    const item = tx.transaction_items[0];
+    if (!item) return;
+
+    // Find the product in our products list
+    const product = products.find((p) => p.name === item.product_name || p.id === item.product_id);
+    if (!product) {
+      showFeedback("Gagal: Produk tidak ditemukan atau sudah tidak aktif");
+      return;
+    }
+
+    // 4. Fill the sale form
+    setSaleProduct(product);
+    setPayment(tx.payment_method);
+    setSelectedSource(tx.source_id);
+
+    if (product.pricing_mode === "open_amount") {
+      const fee = calcFee(product.id, Number(item.unit_price) - calcFee(product.id, Number(item.unit_price)));
+      const p_amount = Number(item.unit_price) - fee;
+      setAmountStr(String(p_amount));
+      const transferFee = Math.max(0, Number(item.unit_cost) - p_amount);
+      setTransferFeeStr(transferFee > 0 ? String(transferFee) : "");
+      setFeeInputActive(false);
+      setCostInputActive(false);
+    } else if (product.pricing_mode === "preset") {
+      const option = product.product_options.find((o) => Number(o.price) === Number(item.unit_price));
+      setSelectedOption(option ?? null);
+      setQty(1);
+      setCostStr(option && Number(option.cost) === Number(item.unit_cost) ? "" : String(item.unit_cost));
+      setCostInputActive(false);
+    } else {
+      setQty(Number(item.qty) || 1);
+    }
   }
 
   function openMutationModal() {
@@ -330,7 +382,7 @@ export default function PosScreen() {
     if (isTarik) pay = selectedSource === CASH ? "cash" : "transfer";
     else if (!isFixed) pay = "cash"; // digital konter: pelanggan bayar tunai
 
-    const args: Database["public"]["Functions"]["create_sale"]["Args"] = {
+    const args: any = {
       p_product_id: saleProduct.id,
       p_payment: pay,
     };
@@ -348,14 +400,23 @@ export default function PosScreen() {
       args.p_qty = qty;
     }
 
-    const { error } = await supabase.rpc("create_sale", args);
+    let res;
+    if (editingTxId) {
+      args.p_tx_id = editingTxId;
+      res = await supabase.rpc("edit_sale", args);
+    } else {
+      res = await supabase.rpc("create_sale", args);
+    }
+
+    const { error } = res;
     setSaving(false);
     if (error) {
       showFeedback(`Gagal: ${error.message}`);
       return;
     }
-    showFeedback(`✓ ${saleProduct.name} ${formatIDR(saleTotal)} tercatat`);
+    showFeedback(editingTxId ? `✓ Transaksi diperbarui` : `✓ ${saleProduct.name} ${formatIDR(saleTotal)} tercatat`);
     setSaleProduct(null);
+    setEditingTxId(null);
     refreshData(shift.id);
   }
 
@@ -478,7 +539,9 @@ export default function PosScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.sheet, { maxHeight: "92%" }]}>
-            <Text style={styles.sheetTitle}>{saleProduct?.name}</Text>
+            <Text style={styles.sheetTitle}>
+              {editingTxId ? "Edit: " : ""}{saleProduct?.name}
+            </Text>
 
             <ScrollView
               style={{ flexShrink: 1 }}
@@ -685,7 +748,7 @@ export default function PosScreen() {
             </View>
 
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <TouchableOpacity style={[styles.btnSecondary, { flex: 1 }]} onPress={() => setSaleProduct(null)}>
+              <TouchableOpacity style={[styles.btnSecondary, { flex: 1 }]} onPress={() => { setSaleProduct(null); setEditingTxId(null); }}>
                 <Text style={styles.btnSecondaryText}>Batal</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -729,9 +792,14 @@ export default function PosScreen() {
                     {formatIDR(Number(item.total))}
                   </Text>
                   {item.status === "confirmed" && item.source === "manual" && (
-                    <TouchableOpacity onPress={() => voidTx(item)}>
-                      <Text style={styles.txVoidBtn}>Void</Text>
-                    </TouchableOpacity>
+                    <View style={{ flexDirection: "row", gap: 12 }}>
+                      <TouchableOpacity onPress={() => startEditTx(item)}>
+                        <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "700", padding: 4 }}>Edit</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => voidTx(item)}>
+                        <Text style={styles.txVoidBtn}>Void</Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
               )}

@@ -641,10 +641,10 @@ export type Database = {
           created_at?: string
           id?: string
           product_id?: string | null
-          product_name: string
+          product_name?: string
           qty?: number
           stock_applied?: boolean
-          transaction_id: string
+          transaction_id?: string
           unit_cost?: number
           unit_price?: number
         }
@@ -906,6 +906,43 @@ export type Database = {
         }
         Returns: number
       }
+      admin_update_shift: {
+        Args: {
+          p_closing_cash: number
+          p_closing_cash_warung: number
+          p_expense_konter: number
+          p_expense_warung: number
+          p_opening_cash: number
+          p_opening_cash_warung: number
+          p_shift_id: string
+        }
+        Returns: {
+          attendance_photo_path: string | null
+          branch_id: string | null
+          cash_variance: number | null
+          cash_variance_warung: number | null
+          closing_cash: number | null
+          closing_cash_warung: number | null
+          created_at: string
+          ended_at: string | null
+          expected_cash: number | null
+          expected_cash_warung: number | null
+          expense_konter: number
+          expense_warung: number
+          id: string
+          opening_cash: number
+          opening_cash_warung: number
+          staff_id: string
+          started_at: string
+          status: Database["public"]["Enums"]["shift_status"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shifts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       assign_pending_transaction: {
         Args: { p_product_id: string; p_qty?: number; p_tx_id: string }
         Returns: {
@@ -1037,6 +1074,46 @@ export type Database = {
         }
       }
       current_branch: { Args: never; Returns: string }
+      delete_manual_mutation: {
+        Args: { p_mutation_id: string }
+        Returns: undefined
+      }
+      edit_sale: {
+        Args: {
+          p_amount?: number
+          p_cost?: number
+          p_customer_ref?: string
+          p_note?: string
+          p_option_id?: string
+          p_payment?: Database["public"]["Enums"]["payment_method"]
+          p_price?: number
+          p_product_id: string
+          p_qty?: number
+          p_source_id?: string
+          p_tx_id: string
+        }
+        Returns: {
+          branch_id: string | null
+          created_at: string
+          customer_ref: string | null
+          id: string
+          note: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"]
+          segment: string
+          shift_id: string | null
+          source: Database["public"]["Enums"]["tx_source"]
+          source_id: string | null
+          staff_id: string | null
+          status: Database["public"]["Enums"]["tx_status"]
+          total: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "transactions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       fund_emoney: {
         Args: { p_amount: number; p_note?: string; p_source_id: string }
         Returns: undefined
