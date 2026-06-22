@@ -105,6 +105,14 @@ function parseAmountFromText(text: string): number | null {
   return n > 0 ? n : null;
 }
 
+/** Biaya admin/transfer bank dari teks: "Biaya: Rp400" / "Biaya Admin: Rp2.500". */
+function parseFeeFromText(text: string): number {
+  const m = text.match(/(?:biaya|admin|fee)[\s:]*(?:rp|idr)?[\s.]*([\d][\d.,]*)/i);
+  if (!m) return 0;
+  const n = Number(m[1].replace(/\./g, "").replace(/,\d*$/, ""));
+  return n > 0 ? n : 0;
+}
+
 /** No HP (08xx) atau no token listrik (20 digit) dari teks. */
 function parseCustomerRef(text: string): string | null {
   const token = text.match(/\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}(?:[-\s]?\d{4})?\b/);
@@ -403,9 +411,10 @@ Deno.serve(async (req: Request) => {
     } else if (product.pricing_mode === "open_amount") {
       if (amount && amount > 0) {
         const { data: fee } = await supabase.rpc("calc_fee", { p_product_id: product.id, p_amount: amount });
+        const bankFee = parseFeeFromText(text);
         total = amount + (Number(fee) || 0);
         unitPrice = total;
-        unitCost = amount;
+        unitCost = amount + bankFee;
         confirmed = true;
       } else {
         problemNote = `⚠ NOMINAL TIDAK TERBACA DI ${product.name.toUpperCase()} — `;
