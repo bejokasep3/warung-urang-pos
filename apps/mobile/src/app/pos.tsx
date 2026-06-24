@@ -88,6 +88,7 @@ export default function PosScreen() {
   const [feeInputActive, setFeeInputActive] = useState(false);
 
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
+  const [saleError, setSaleError] = useState("");
 
   const showFeedback = useCallback((msg: string) => {
     setFeedback(msg);
@@ -174,8 +175,9 @@ export default function PosScreen() {
   const txCount = txs.filter((t) => t.status === "confirmed").length;
 
   function openSale(product: ProductFull) {
-    setEditingTxId(null); // Reset mode edit
+    setEditingTxId(null);
     setSaleProduct(product);
+    setSaleError("");
     setQty(1);
     setAmountStr("");
     setCostStr("");
@@ -183,17 +185,14 @@ export default function PosScreen() {
     setTransferFeeStr("");
     setFeeInputActive(false);
     setSelectedOption(null);
-    // Pra-isi sumber dari deposit_source_id produk jika ada
     setSelectedSource(product.deposit_source_id ?? null);
     setPayment("cash");
   }
 
   function startEditTx(tx: ShiftTx) {
-    // 1. Close history modal
     setTxModalVisible(false);
-
-    // 2. Set editing transaction ID
     setEditingTxId(tx.id);
+    setSaleError("");
 
     // 3. Find the item
     const item = tx.transaction_items[0];
@@ -411,9 +410,10 @@ export default function PosScreen() {
     const { error } = res;
     setSaving(false);
     if (error) {
-      showFeedback(`Gagal: ${error.message}`);
+      setSaleError(error.message);
       return;
     }
+    setSaleError("");
     showFeedback(editingTxId ? `✓ Transaksi diperbarui` : `✓ ${saleProduct.name} ${formatIDR(saleTotal)} tercatat`);
     setSaleProduct(null);
     setEditingTxId(null);
@@ -747,8 +747,13 @@ export default function PosScreen() {
               <Text style={styles.sheetTotalValue}>{formatIDR(saleTotal)}</Text>
             </View>
 
+            {saleError ? (
+              <View style={styles.saleErrorBox}>
+                <Text style={styles.saleErrorText}>{saleError}</Text>
+              </View>
+            ) : null}
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <TouchableOpacity style={[styles.btnSecondary, { flex: 1 }]} onPress={() => { setSaleProduct(null); setEditingTxId(null); }}>
+              <TouchableOpacity style={[styles.btnSecondary, { flex: 1 }]} onPress={() => { setSaleProduct(null); setEditingTxId(null); setSaleError(""); }}>
                 <Text style={styles.btnSecondaryText}>Batal</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1017,6 +1022,11 @@ const styles = StyleSheet.create({
     borderRadius: 2, paddingVertical: 8, paddingHorizontal: 12,
   },
   feedbackText: { color: "#fff", fontWeight: "600", fontSize: 13 },
+  saleErrorBox: {
+    backgroundColor: "rgba(248,113,113,0.12)", borderWidth: 1, borderColor: "rgba(248,113,113,0.4)",
+    borderRadius: 2, paddingVertical: 8, paddingHorizontal: 12,
+  },
+  saleErrorText: { color: "#f87171", fontSize: 13, fontWeight: "600" },
   search: {
     marginHorizontal: 16, marginBottom: 8, borderWidth: 1, borderColor: colors.border,
     borderRadius: 2, paddingHorizontal: 12, paddingVertical: 9, fontSize: 15,
