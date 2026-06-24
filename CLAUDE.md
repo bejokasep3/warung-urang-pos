@@ -26,6 +26,8 @@ npm run mobile                           # Expo dev server (staff) — user scan
 cd apps/web && npx tsc --noEmit          # typecheck web
 cd apps/mobile && npx tsc --noEmit       # typecheck mobile
 cd apps/web && npm run build             # build web
+cd apps/mobile && eas update --channel production --message "..."  # OTA update mobile (JS only)
+cd apps/mobile && eas build --platform android --profile preview   # build APK baru (kalau ada native change)
 ```
 
 Operasi DB/Edge Function via **Supabase MCP tools** (`apply_migration`, `execute_sql`, `deploy_edge_function`, `generate_typescript_types`, dll). Setiap ubah skema: terapkan via MCP **dan** simpan salinan SQL di `supabase/migrations/`.
@@ -38,7 +40,7 @@ Operasi DB/Edge Function via **Supabase MCP tools** (`apply_migration`, `execute
 - **Shift**: 1 shift `active` per staff (partial unique index). Punya kas **KONTER** (`opening_cash`, `closing_cash`, `cash_variance`) + **WARUNG** (`*_warung`). Absen selfie → Storage bucket `attendance` (privat). Resume otomatis jika app ditutup.
 - **Produk** (`products`): `type` physical/digital; `pricing_mode` fixed/open_amount/preset; `balance_effect` debit/credit/none. Preset → tabel `product_options` (label/amount/price/cost). open_amount → `fee_tiers` (biaya admin = laba per range nominal).
 - **Dompet** (`deposit_sources`): saldo per sumber (DANA/SeaBank/GoPay). `deposit_mutations` mencatat tiap perubahan. Tarik tunai → `balance_effect=credit` (saldo dompet NAIK).
-- **Transaksi**: `source` manual/webhook, `status` confirmed/pending_review/voided, `segment` warung(fisik)/konter(digital), `source_id` (dompet per-transaksi), `customer_ref` (no HP/no token dari webhook).
+- **Transaksi**: `source` manual/webhook, `status` confirmed/pending_review/voided, `segment` warung(fisik)/konter(digital), `source_id` (dompet per-transaksi), `customer_ref` (no HP/no token dari webhook). ⚠️ Tabel `transactions` **TIDAK punya kolom `updated_at`** — jangan tambahkan di SQL/RPC apapun yang UPDATE tabel ini (runtime error 42703).
 - **RPC penting**: `create_sale(p_product_id, p_cost?, p_source_id?, ...)` — `p_cost` opsional, override modal produk untuk transaksi preset; `start_shift`/`close_shift` (terima 2 saldo konter+warung), `adjust_deposit`, `void_transaction`, `assign_pending_transaction`, `revenue_series`/`segment_summary`/`shift_leaderboard` (semua terima `p_branch_id` opsional, `security definer` dengan guard `is_admin() or is_owner()`), `branch_overview(p_from, p_to)` (rollup per cabang — dipakai owner dashboard & admin global view).
 - **Laporan bulanan**: tabel `branches` punya kolom `warung_margin_pct numeric(5,2) default 13` (margin % per cabang). RPC `report_monthly(p_year, p_month, p_branch_id?)` → data harian (warung_omset, warung_tx, konter_omset, konter_profit, konter_tx), generate_series agar tanggal lengkap. RPC `set_warung_margin(p_branch_id, p_pct)` untuk update margin (admin cabangnya sendiri saja; super-admin bebas). **Laba warung dihitung di klien** (omset × margin%), bukan di RPC — supaya margin bisa di-override sementara tanpa ubah DB.
 
@@ -66,6 +68,9 @@ Setup make.com per warung: buat skenario mailhook → forward email notif warung
 | `login/` | `/login` | Publik. Redirect: owner → `/owner`, admin/staff → `/dashboard`. |
 | `page.tsx` (root) | `/` | Client component — cek auth lalu redirect ke `/owner` atau `/dashboard`. |
 
+### Halaman `/staff`
+Riwayat shift **per-tanggal** (bukan per-orang) — pilih tanggal via tombol ‹ prev / next › / "Hari ini". Klik kartu shift → buka `ShiftDetailModal` (modal lebar): foto absen, KPI, `SegmentCard` report tutup shift (mirror mobile `end-shift.tsx`), transaksi expandable dengan detail item+laba, mutasi dompet. Komponen ada di `apps/web/src/components/shift-detail.tsx`. Per-orang tidak diperlukan — tidak ada accordion inline.
+
 ### Admin Dashboard — Global View
 Super-admin (`role=admin, branch_id=NULL`) otomatis masuk mode **Global** di `/dashboard`. Toggle [Global] / [Per Cabang] tersedia. Global view: KPI semua cabang, chart 30 hari, tabel performa per cabang, daftar shift aktif lintas cabang, leaderboard global.
 
@@ -85,6 +90,7 @@ Read-only, semua cabang. KPI bulan ini, AreaChart 30 hari, split warung/konter, 
 
 - **Wajib Rencana Implementasi (`implementation_plan.md`)**: Selama masa trial/live testing ini, semua perubahan, fix, atau modifikasi skema database wajib membuat Rencana Implementasi terlebih dahulu dan disetujui user sebelum mulai coding/eksekusi.
 - **Pemisahan Database (Dev vs Live)**: Dilarang keras melakukan test lokal, input data uji coba, atau migrasi langsung ke database live/produksi (`xcxfafvkzorevpoeozjf`). Gunakan database development terpisah (project Supabase dev gratis atau local Docker). Pastikan file `.env` lokal mengarah ke database dev. Setelah testing lokal oke, push ke GitHub, baru apply ke live.
+- **OTA update mobile**: `EXPO_PUBLIC_*` env vars di-inline saat build. Untuk `eas update` (OTA), env vars **wajib ada di EAS Project Environment Variables** (expo.dev → project → Settings → Environment Variables) — bukan hanya di `eas.json` `env` (itu hanya untuk `eas build`). Kalau tidak di-set di sana, bundle OTA akan `undefined` → network error saat login. Sudah di-setup untuk project `pos-kita-kasir`. OTA hanya untuk perubahan JS — kalau ada perubahan native (tambah package dengan native module, ubah app.json config native), tetap perlu `eas build` baru.
 - **Pahami maksud user dulu sebelum eksekusi — jangan bikin asumsi sendiri.**
 - JANGAN jalankan/preview app mobile sendiri — **user yang test di HP**-nya.
 - JANGAN edit file ber-karakter non-ASCII via PowerShell `Set-Content`/`Get-Content` (mojibake `Â`/`Ã—`). Pakai tool Edit/Write, atau `[IO.File]::WriteAllText` dengan UTF8 eksplisit.
