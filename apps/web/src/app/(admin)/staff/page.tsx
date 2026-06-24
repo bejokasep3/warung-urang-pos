@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus, Pencil, Trophy, CalendarClock } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Plus, Pencil, Trophy, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatIDR, type Database } from "@pos-kita/shared";
 import { supabase, FUNCTIONS_URL } from "@/lib/supabase";
 import { useBranch } from "@/lib/branch";
+import { ShiftDetailModal, type ShiftDetails } from "@/components/shift-detail";
 import {
-  Card, Button, Input, Select, Field, Modal, Badge, Spinner, EmptyState, Lightbox,
+  Card, Button, Input, Select, Field, Modal, Badge, Spinner, EmptyState,
   tableClass, thClass, tdClass,
 } from "@/components/ui";
 
@@ -19,10 +20,6 @@ type LeaderRow = {
   total_sales: number;
   total_tx: number;
   total_minutes: number;
-};
-type ShiftDetails = {
-  transactions: any[];
-  mutations: any[];
 };
 
 const RANK_PERIODS = [
@@ -40,6 +37,27 @@ const emptyForm = {
   is_active: true,
 };
 
+function todayStr(): string {
+  const d = new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
+  return local.toISOString().split("T")[0];
+}
+
+function addDays(dateStr: string, delta: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const date = new Date(y, m - 1, d + delta);
+  const yy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+function formatMinutes(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h > 0 ? `${h}j ${m}m` : `${m}m`;
+}
+
 async function callAdminStaff(body: Record<string, unknown>) {
   const { data: sessionData } = await supabase().auth.getSession();
   const token = sessionData.session?.access_token;
@@ -56,40 +74,29 @@ async function callAdminStaff(body: Record<string, unknown>) {
   return json;
 }
 
-function formatMinutes(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
-  return h > 0 ? `${h}j ${m}m` : `${m}m`;
-}
-
 export default function StaffPage() {
   const { branchId } = useBranch();
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderRow[] | null>(null);
   const [rankDays, setRankDays] = useState(30);
+
   const [form, setForm] = useState(emptyForm);
   const [modalOpen, setModalOpen] = useState(false);
-  const [historyFor, setHistoryFor] = useState<Profile | null>(null);
-  const [shifts, setShifts] = useState<(Shift & { photoUrl?: string | null })[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [photoView, setPhotoView] = useState<string | null>(null);
 
-  // Expandable shifts history
-  const [expandedShiftId, setExpandedShiftId] = useState<string | null>(null);
-  const [shiftDetails, setShiftDetails] = useState<Record<string, ShiftDetails>>({});
-  const [detailsLoading, setDetailsLoading] = useState<string | null>(null);
-
-  // Daily Shifts history under Ranking Shift
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const d = new Date();
-    const offset = d.getTimezoneOffset();
-    const localDate = new Date(d.getTime() - offset * 60 * 1000);
-    return localDate.toISOString().split("T")[0];
-  });
+  // Riwayat Shift Harian
+  const [selectedDate, setSelectedDate] = useState(todayStr);
   const [dailyShifts, setDailyShifts] = useState<(Shift & { photoUrl?: string | null })[] | null>(null);
 
-  // Edit Shift
+  // Modal detail shift
+  const [selectedShift, setSelectedShift] = useState<{ shift: Shift; photoUrl: string | null } | null>(null);
+  const [detailsCache, setDetailsCache] = useState<Record<string, ShiftDetails>>({});
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  // Edit shift
   const [editShift, setEditShift] = useState<Shift | null>(null);
   const [editOpening, setEditOpening] = useState("");
   const [editOpeningWarung, setEditOpeningWarung] = useState("");
@@ -98,6 +105,10 @@ export default function StaffPage() {
   const [editExpense, setEditExpense] = useState("");
   const [editExpenseWarung, setEditExpenseWarung] = useState("");
   const [editShiftError, setEditShiftError] = useState("");
+
+  const isToday = selectedDate === todayStr();
+
+  // ── Loaders ───────────────────────────────────────────────────────────────
 
   const load = useCallback(async () => {
     if (!branchId) return;
@@ -128,18 +139,14 @@ export default function StaffPage() {
     const sb = supabase();
     const startOfDay = new Date(`${selectedDate}T00:00:00`);
     const endOfDay = new Date(`${selectedDate}T23:59:59.999`);
-    const { data, error } = await sb
+    const { data, error: err } = await sb
       .from("shifts")
       .select("*")
       .eq("branch_id", branchId)
       .gte("started_at", startOfDay.toISOString())
       .lte("started_at", endOfDay.toISOString())
       .order("started_at", { ascending: false });
-    if (error) {
-      console.error(error);
-      setDailyShifts([]);
-      return;
-    }
+    if (err) { setDailyShifts([]); return; }
     const withPhotos = await Promise.all(
       (data ?? []).map(async (s) => {
         if (!s.attendance_photo_path) return { ...s, photoUrl: null };
@@ -152,17 +159,37 @@ export default function StaffPage() {
     setDailyShifts(withPhotos);
   }, [branchId, selectedDate]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  async function loadShiftDetails(shift: Shift) {
+    if (detailsCache[shift.id]) return;
+    setDetailLoading(true);
+    const sb = supabase();
+    const [txsRes, mutsRes] = await Promise.all([
+      sb.from("transactions")
+        .select("id, total, payment_method, status, segment, note, customer_ref, created_at, source_id, deposit_sources(name), transaction_items(product_name, qty, unit_price, unit_cost)")
+        .eq("shift_id", shift.id)
+        .order("created_at", { ascending: false }),
+      sb.from("deposit_mutations")
+        .select("id, amount, type, note, created_at, deposit_sources!inner(name, branch_id)")
+        .eq("deposit_sources.branch_id", shift.branch_id ?? branchId ?? "")
+        .gte("created_at", shift.started_at)
+        .lte("created_at", shift.ended_at ?? new Date().toISOString())
+        .order("created_at", { ascending: false }),
+    ]);
+    setDetailsCache((prev) => ({
+      ...prev,
+      [shift.id]: {
+        transactions: (txsRes.data ?? []) as any[],
+        mutations: (mutsRes.data ?? []) as any[],
+      },
+    }));
+    setDetailLoading(false);
+  }
 
-  useEffect(() => {
-    loadLeaderboard();
-  }, [loadLeaderboard]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadLeaderboard(); }, [loadLeaderboard]);
+  useEffect(() => { loadDailyShifts(); }, [loadDailyShifts]);
 
-  useEffect(() => {
-    loadDailyShifts();
-  }, [loadDailyShifts]);
+  // ── Handlers ──────────────────────────────────────────────────────────────
 
   function openCreate() {
     setForm(emptyForm);
@@ -216,62 +243,14 @@ export default function StaffPage() {
     }
   }
 
-  async function openHistory(p: Profile) {
-    setHistoryFor(p);
-    setShifts(null);
-    const sb = supabase();
-    const { data } = await sb
-      .from("shifts")
-      .select("*")
-      .eq("staff_id", p.id)
-      .order("started_at", { ascending: false })
-      .limit(30);
-    const withPhotos = await Promise.all(
-      (data ?? []).map(async (s) => {
-        if (!s.attendance_photo_path) return { ...s, photoUrl: null };
-        const { data: signed } = await sb.storage
-          .from("attendance")
-          .createSignedUrl(s.attendance_photo_path, 3600);
-        return { ...s, photoUrl: signed?.signedUrl ?? null };
-      }),
-    );
-    setShifts(withPhotos);
+  async function handleOpenShiftDetail(s: Shift & { photoUrl?: string | null }) {
+    const entry = { shift: s, photoUrl: s.photoUrl ?? null };
+    setSelectedShift(entry);
+    loadShiftDetails(s);
   }
 
-  async function toggleShiftExpand(s: Shift) {
-    if (expandedShiftId === s.id) {
-      setExpandedShiftId(null);
-      return;
-    }
-    setExpandedShiftId(s.id);
-    if (shiftDetails[s.id]) return; // Already loaded
-
-    setDetailsLoading(s.id);
-    const sb = supabase();
-    const [txsRes, mutsRes] = await Promise.all([
-      sb.from("transactions")
-        .select("id, total, payment_method, status, note, customer_ref, created_at, source_id, deposit_sources(name), transaction_items(product_name, qty, unit_price, unit_cost)")
-        .eq("shift_id", s.id)
-        .order("created_at", { ascending: false }),
-      sb.from("deposit_mutations")
-        .select("id, amount, type, note, created_at, deposit_sources!inner(name, branch_id)")
-        .eq("deposit_sources.branch_id", s.branch_id ?? branchId ?? "")
-        .gte("created_at", s.started_at)
-        .lte("created_at", s.ended_at ?? new Date().toISOString())
-        .order("created_at", { ascending: false })
-    ]);
-    setShiftDetails((prev) => ({
-      ...prev,
-      [s.id]: {
-        transactions: (txsRes.data ?? []) as any[],
-        mutations: (mutsRes.data ?? []) as any[],
-      }
-    }));
-    setDetailsLoading(null);
-  }
-
-  function handleStartEditShift(s: Shift, e: React.MouseEvent) {
-    e.stopPropagation(); // Avoid triggering accordion toggle
+  function handleStartEditShift(s: Shift) {
+    setSelectedShift(null); // tutup detail modal
     setEditShift(s);
     setEditOpening(String(s.opening_cash));
     setEditOpeningWarung(String(s.opening_cash_warung));
@@ -297,20 +276,23 @@ export default function StaffPage() {
       p_expense_warung: Number(editExpenseWarung),
     });
     setSaving(false);
-    if (dbError) {
-      setEditShiftError(dbError.message);
-      return;
-    }
-    setShifts((prev) =>
-      prev ? prev.map((s) => (s.id === editShift.id ? { ...s, ...(updated as Shift), photoUrl: s.photoUrl } : s)) : null
-    );
+    if (dbError) { setEditShiftError(dbError.message); return; }
+    // Update cache & daily list
+    const updatedShift = updated as Shift;
     setDailyShifts((prev) =>
-      prev ? prev.map((s) => (s.id === editShift.id ? { ...s, ...(updated as Shift), photoUrl: s.photoUrl } : s)) : null
+      prev ? prev.map((s) => s.id === editShift.id ? { ...s, ...updatedShift } : s) : null
     );
+    setDetailsCache((prev) => {
+      const copy = { ...prev };
+      delete copy[editShift.id]; // invalidate cache so details reload fresh
+      return copy;
+    });
     setEditShift(null);
   }
 
   if (!profiles) return <Spinner />;
+
+  const staffMap = Object.fromEntries(profiles.map((p) => [p.id, p.display_name]));
 
   return (
     <div className="space-y-4">
@@ -319,6 +301,7 @@ export default function StaffPage() {
         <Button onClick={openCreate}><Plus size={15} /> Tambah akun</Button>
       </div>
 
+      {/* ── Tabel Akun ── */}
       <Card title="Akun" className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
@@ -342,9 +325,6 @@ export default function StaffPage() {
                   <Badge color={p.is_active ? "green" : "red"}>{p.is_active ? "Aktif" : "Nonaktif"}</Badge>
                 </td>
                 <td className={`${tdClass} whitespace-nowrap`}>
-                  <Button variant="ghost" className="text-xs" onClick={() => openHistory(p)}>
-                    <CalendarClock size={13} /> Shift
-                  </Button>
                   <Button variant="ghost" onClick={() => openEdit(p)} aria-label="Edit">
                     <Pencil size={14} />
                   </Button>
@@ -355,6 +335,7 @@ export default function StaffPage() {
         </table>
       </Card>
 
+      {/* ── Ranking Shift ── */}
       <Card
         title="Ranking Shift"
         action={
@@ -363,7 +344,7 @@ export default function StaffPage() {
               <button
                 key={p.days}
                 onClick={() => setRankDays(p.days)}
-                className={`rounded-none px-2 py-1 text-xs font-medium transition-colors ${
+                className={`px-2 py-1 text-xs font-medium transition-colors ${
                   rankDays === p.days ? "bg-emerald-600 text-white" : "text-zinc-400 hover:bg-zinc-800"
                 }`}
               >
@@ -408,15 +389,50 @@ export default function StaffPage() {
         )}
       </Card>
 
+      {/* ── Riwayat Shift Harian ── */}
       <Card
         title="Riwayat Shift Harian"
         action={
-          <Input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="w-40 py-1 text-xs"
-          />
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setSelectedDate((d) => addDays(d, -1))}
+              className="border border-zinc-700 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors"
+              aria-label="Hari sebelumnya"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <button
+              onClick={() => dateInputRef.current?.showPicker?.()}
+              className="border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
+            >
+              {new Date(`${selectedDate}T12:00:00`).toLocaleDateString("id-ID", {
+                weekday: "short", day: "2-digit", month: "short", year: "numeric",
+              })}
+            </button>
+            <input
+              ref={dateInputRef}
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="sr-only"
+            />
+            <button
+              onClick={() => setSelectedDate((d) => addDays(d, 1))}
+              disabled={isToday}
+              className="border border-zinc-700 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+              aria-label="Hari berikutnya"
+            >
+              <ChevronRight size={14} />
+            </button>
+            {!isToday && (
+              <button
+                onClick={() => setSelectedDate(todayStr())}
+                className="border border-zinc-700 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-500 hover:bg-emerald-500/10 transition-colors"
+              >
+                Hari ini
+              </button>
+            )}
+          </div>
         }
       >
         {!dailyShifts ? (
@@ -424,185 +440,63 @@ export default function StaffPage() {
         ) : dailyShifts.length === 0 ? (
           <EmptyState message="Tidak ada aktivitas shift pada tanggal ini" />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {dailyShifts.map((s) => {
-              const isExpanded = expandedShiftId === s.id;
-              const staffName = profiles?.find(p => p.id === s.staff_id)?.display_name ?? s.staff_id;
+              const staffName = staffMap[s.staff_id] ?? s.staff_id;
+              const isActive = s.status === "active";
               return (
-                <div
+                <button
                   key={s.id}
-                  className="flex flex-col rounded-none border border-zinc-800 p-3 hover:border-zinc-700 cursor-pointer"
-                  onClick={() => toggleShiftExpand(s)}
+                  className="flex w-full items-start gap-3 border border-zinc-800 p-3 text-left transition-colors hover:border-zinc-700 hover:bg-zinc-800/20"
+                  onClick={() => handleOpenShiftDetail(s)}
                 >
-                  <div className="flex items-start gap-3">
-                    {s.photoUrl ? (
-                      <button onClick={(e) => { e.stopPropagation(); setPhotoView(s.photoUrl!); }} title="Lihat foto absen">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={s.photoUrl} alt="Absen" className="h-12 w-12 cursor-zoom-in object-cover" />
-                      </button>
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-none bg-zinc-800 text-[10px] text-zinc-500">
-                        No foto
-                      </div>
-                    )}
-                    <div className="flex-1 text-sm">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-emerald-400">
-                            {staffName}
-                          </p>
-                          {s.status === "closed" && (
-                            <Button
-                              variant="ghost"
-                              className="text-[10px] text-emerald-500 hover:bg-emerald-500/10 px-1 py-0.5 h-auto rounded-none"
-                              onClick={(e) => handleStartEditShift(s, e)}
-                            >
-                              Edit Shift
-                            </Button>
-                          )}
-                        </div>
-                        <Badge color={s.status === "active" ? "green" : "gray"}>
-                          {s.status === "active" ? "Aktif" : "Selesai"}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-zinc-500">
-                        {new Date(s.started_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                        {" — "}
-                        {s.ended_at
-                          ? new Date(s.ended_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
-                          : "sekarang"}
-                      </p>
-                      {s.status === "closed" && (
-                        <div className="mt-1 space-y-0.5 text-xs text-zinc-400">
-                          <CashLine
-                            label="Konter"
-                            opening={Number(s.opening_cash)}
-                            closing={Number(s.closing_cash ?? 0)}
-                            variance={s.cash_variance === null ? null : Number(s.cash_variance)}
-                          />
-                          <CashLine
-                            label="Warung"
-                            opening={Number(s.opening_cash_warung)}
-                            closing={Number(s.closing_cash_warung ?? 0)}
-                            variance={s.cash_variance_warung === null ? null : Number(s.cash_variance_warung)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="mt-3 border-t border-zinc-800 pt-3 space-y-3">
-                      {detailsLoading === s.id ? (
-                        <Spinner />
-                      ) : shiftDetails[s.id] ? (
-                        <>
-                          <div className="grid grid-cols-2 gap-2 text-xs">
-                            <div className="bg-zinc-800/40 p-2">
-                              <p className="text-zinc-500 font-semibold">KONTER CASH SALES</p>
-                              <p className="font-bold text-sm">
-                                {formatIDR(
-                                  shiftDetails[s.id].transactions
-                                    .filter((t) => t.status === "confirmed" && t.payment_method === "cash" && t.segment === "konter")
-                                    .reduce((sum, t) => sum + Number(t.total), 0)
-                                )}
-                              </p>
-                            </div>
-                            <div className="bg-zinc-800/40 p-2">
-                              <p className="text-zinc-500 font-semibold">WARUNG CASH SALES</p>
-                              <p className="font-bold text-sm">
-                                {formatIDR(
-                                  shiftDetails[s.id].transactions
-                                    .filter((t) => t.status === "confirmed" && t.payment_method === "cash" && t.segment === "warung")
-                                    .reduce((sum, t) => sum + Number(t.total), 0)
-                                )}
-                              </p>
-                            </div>
-                            <div className="bg-zinc-800/40 p-2">
-                              <p className="text-zinc-500 font-semibold">TOTAL PENGELUARAN (KONTER/WARUNG)</p>
-                              <p className="font-bold text-sm">
-                                {formatIDR(Number(s.expense_konter) + Number(s.expense_warung))}
-                              </p>
-                            </div>
-                            <div className="bg-zinc-800/40 p-2">
-                              <p className="text-zinc-500 font-semibold">EXPECTED CASH IN HAND</p>
-                              <p className="font-bold text-sm">
-                                {formatIDR(Number(s.expected_cash ?? 0) + Number(s.expected_cash_warung ?? 0))}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">Daftar Transaksi ({shiftDetails[s.id].transactions.length})</p>
-                            {shiftDetails[s.id].transactions.length === 0 ? (
-                              <p className="text-xs text-zinc-600 italic">Tidak ada transaksi</p>
-                            ) : (
-                              <div className="max-h-40 overflow-y-auto border border-zinc-800 text-[11px] divide-y divide-zinc-800">
-                                {shiftDetails[s.id].transactions.map((t) => (
-                                  <div key={t.id} className="flex justify-between p-1.5 hover:bg-zinc-800/20" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex-1">
-                                      <p className="font-medium text-zinc-300">
-                                        {t.transaction_items.map((i: any) => `${i.product_name} x${i.qty}`).join(", ") || t.note}
-                                      </p>
-                                      <p className="text-[10px] text-zinc-500">
-                                        {new Date(t.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                                        {` · ${t.payment_method}`}
-                                        {t.customer_ref ? ` · Ref: ${t.customer_ref}` : ""}
-                                        {t.deposit_sources?.name ? ` · Source: ${t.deposit_sources.name}` : ""}
-                                      </p>
-                                    </div>
-                                    <div className="text-right ml-2 shrink-0">
-                                      <p className={`font-semibold ${t.status === "voided" ? "line-through text-zinc-600" : "text-zinc-300"}`}>
-                                        {formatIDR(Number(t.total))}
-                                      </p>
-                                      <span className={`text-[9px] uppercase font-bold ${
-                                        t.status === "confirmed" ? "text-emerald-500" : t.status === "voided" ? "text-red-500" : "text-amber-500"
-                                      }`}>
-                                        {t.status}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">Mutasi Saldo Dompet ({shiftDetails[s.id].mutations.length})</p>
-                            {shiftDetails[s.id].mutations.length === 0 ? (
-                              <p className="text-xs text-zinc-600 italic">Tidak ada mutasi saldo</p>
-                            ) : (
-                              <div className="max-h-40 overflow-y-auto border border-zinc-800 text-[11px] divide-y divide-zinc-800">
-                                {shiftDetails[s.id].mutations.map((m) => (
-                                  <div key={m.id} className="flex justify-between p-1.5 hover:bg-zinc-800/20" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex-1">
-                                      <p className="font-medium text-zinc-300">
-                                        {m.deposit_sources?.name}
-                                      </p>
-                                      <p className="text-[10px] text-zinc-500">
-                                        {new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                                        {m.note ? ` · ${m.note}` : ""}
-                                      </p>
-                                    </div>
-                                    <span className={`font-semibold shrink-0 ml-2 ${Number(m.amount) < 0 ? "text-red-400" : "text-emerald-400"}`}>
-                                      {Number(m.amount) > 0 ? "+" : ""}{formatIDR(Number(m.amount))}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </>
-                      ) : null}
+                  {/* Foto absen */}
+                  {s.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.photoUrl} alt="Absen" className="h-12 w-12 shrink-0 border border-zinc-700 object-cover" />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-zinc-800 bg-zinc-800 text-[10px] text-zinc-600">
+                      —
                     </div>
                   )}
-                </div>
+
+                  {/* Info shift */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-emerald-400 text-sm">{staffName}</p>
+                      <Badge color={isActive ? "green" : "gray"}>
+                        {isActive ? "Aktif" : "Selesai"}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-zinc-500">
+                      {new Date(s.started_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                      {" — "}
+                      {s.ended_at
+                        ? new Date(s.ended_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+                        : "sekarang"}
+                    </p>
+                    {s.status === "closed" && (
+                      <div className="mt-1 flex gap-3 text-[11px] text-zinc-500">
+                        <CashSummary
+                          label="Konter"
+                          variance={s.cash_variance === null ? null : Number(s.cash_variance)}
+                          strict
+                        />
+                        <CashSummary
+                          label="Warung"
+                          variance={s.cash_variance_warung === null ? null : Number(s.cash_variance_warung)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </button>
               );
             })}
           </div>
         )}
       </Card>
 
+      {/* ── Modal: Tambah / Edit Akun ── */}
       <Modal open={modalOpen} title={form.user_id ? `Edit: ${form.username}` : "Akun Baru"} onClose={() => setModalOpen(false)}>
         <form onSubmit={handleSubmit} className="space-y-3">
           {!form.user_id && (
@@ -652,252 +546,31 @@ export default function StaffPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={historyFor !== null}
-        title={`Riwayat Shift: ${historyFor?.display_name ?? ""}`}
-        onClose={() => { setHistoryFor(null); setExpandedShiftId(null); }}
-      >
-        {!shifts ? (
-          <Spinner />
-        ) : shifts.length === 0 ? (
-          <EmptyState message="Belum pernah shift" />
-        ) : (
-          <div className="space-y-3">
-            {shifts.map((s) => {
-              const isExpanded = expandedShiftId === s.id;
-              return (
-                <div
-                  key={s.id}
-                  className="flex flex-col rounded-none border border-zinc-800 p-3 hover:border-zinc-700 cursor-pointer"
-                  onClick={() => toggleShiftExpand(s)}
-                >
-                  <div className="flex items-start gap-3">
-                    {s.photoUrl ? (
-                      <button onClick={(e) => { e.stopPropagation(); setPhotoView(s.photoUrl!); }} title="Lihat foto absen">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={s.photoUrl} alt="Absen" className="h-12 w-12 cursor-zoom-in object-cover" />
-                      </button>
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-none bg-zinc-800 text-[10px] text-zinc-500">
-                        No foto
-                      </div>
-                    )}
-                    <div className="flex-1 text-sm">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <p className="font-medium">
-                            {new Date(s.started_at).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}
-                          </p>
-                          {s.status === "closed" && (
-                            <Button
-                              variant="ghost"
-                              className="text-[10px] text-emerald-500 hover:bg-emerald-500/10 px-1 py-0.5 h-auto rounded-none"
-                              onClick={(e) => handleStartEditShift(s, e)}
-                            >
-                              Edit Shift
-                            </Button>
-                          )}
-                        </div>
-                        <Badge color={s.status === "active" ? "green" : "gray"}>
-                          {s.status === "active" ? "Aktif" : "Selesai"}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-zinc-500">
-                        {new Date(s.started_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                        {" — "}
-                        {s.ended_at
-                          ? new Date(s.ended_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
-                          : "sekarang"}
-                      </p>
-                      {s.status === "closed" && (
-                        <div className="mt-1 space-y-0.5 text-xs text-zinc-400">
-                          <CashLine
-                            label="Konter"
-                            opening={Number(s.opening_cash)}
-                            closing={Number(s.closing_cash ?? 0)}
-                            variance={s.cash_variance === null ? null : Number(s.cash_variance)}
-                          />
-                          <CashLine
-                            label="Warung"
-                            opening={Number(s.opening_cash_warung)}
-                            closing={Number(s.closing_cash_warung ?? 0)}
-                            variance={s.cash_variance_warung === null ? null : Number(s.cash_variance_warung)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="mt-3 border-t border-zinc-800 pt-3 space-y-3">
-                      {detailsLoading === s.id ? (
-                        <Spinner />
-                      ) : shiftDetails[s.id] ? (
-                        <>
-                          <div className="grid grid-cols-2 gap-2 text-xs">
-                            <div className="bg-zinc-800/40 p-2">
-                              <p className="text-zinc-500 font-semibold">KONTER CASH SALES</p>
-                              <p className="font-bold text-sm">
-                                {formatIDR(
-                                  shiftDetails[s.id].transactions
-                                    .filter((t) => t.status === "confirmed" && t.payment_method === "cash" && t.segment === "konter")
-                                    .reduce((sum, t) => sum + Number(t.total), 0)
-                                )}
-                              </p>
-                            </div>
-                            <div className="bg-zinc-800/40 p-2">
-                              <p className="text-zinc-500 font-semibold">WARUNG CASH SALES</p>
-                              <p className="font-bold text-sm">
-                                {formatIDR(
-                                  shiftDetails[s.id].transactions
-                                    .filter((t) => t.status === "confirmed" && t.payment_method === "cash" && t.segment === "warung")
-                                    .reduce((sum, t) => sum + Number(t.total), 0)
-                                )}
-                              </p>
-                            </div>
-                            <div className="bg-zinc-800/40 p-2">
-                              <p className="text-zinc-500 font-semibold">TOTAL PENGELUARAN (KONTER/WARUNG)</p>
-                              <p className="font-bold text-sm">
-                                {formatIDR(Number(s.expense_konter) + Number(s.expense_warung))}
-                              </p>
-                            </div>
-                            <div className="bg-zinc-800/40 p-2">
-                              <p className="text-zinc-500 font-semibold">EXPECTED CASH IN HAND</p>
-                              <p className="font-bold text-sm">
-                                {formatIDR(Number(s.expected_cash ?? 0) + Number(s.expected_cash_warung ?? 0))}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">Daftar Transaksi ({shiftDetails[s.id].transactions.length})</p>
-                            {shiftDetails[s.id].transactions.length === 0 ? (
-                              <p className="text-xs text-zinc-600 italic">Tidak ada transaksi</p>
-                            ) : (
-                              <div className="max-h-40 overflow-y-auto border border-zinc-800 text-[11px] divide-y divide-zinc-800">
-                                {shiftDetails[s.id].transactions.map((t) => (
-                                  <div key={t.id} className="flex justify-between p-1.5 hover:bg-zinc-800/20" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex-1">
-                                      <p className="font-medium text-zinc-300">
-                                        {t.transaction_items.map((i: any) => `${i.product_name} x${i.qty}`).join(", ") || t.note}
-                                      </p>
-                                      <p className="text-[10px] text-zinc-500">
-                                        {new Date(t.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                                        {` · ${t.payment_method}`}
-                                        {t.customer_ref ? ` · Ref: ${t.customer_ref}` : ""}
-                                        {t.deposit_sources?.name ? ` · Source: ${t.deposit_sources.name}` : ""}
-                                      </p>
-                                    </div>
-                                    <div className="text-right ml-2 shrink-0">
-                                      <p className={`font-semibold ${t.status === "voided" ? "line-through text-zinc-600" : "text-zinc-300"}`}>
-                                        {formatIDR(Number(t.total))}
-                                      </p>
-                                      <span className={`text-[9px] uppercase font-bold ${
-                                        t.status === "confirmed" ? "text-emerald-500" : t.status === "voided" ? "text-red-500" : "text-amber-500"
-                                      }`}>
-                                        {t.status}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">Mutasi Saldo Dompet ({shiftDetails[s.id].mutations.length})</p>
-                            {shiftDetails[s.id].mutations.length === 0 ? (
-                              <p className="text-xs text-zinc-600 italic">Tidak ada mutasi saldo</p>
-                            ) : (
-                              <div className="max-h-40 overflow-y-auto border border-zinc-800 text-[11px] divide-y divide-zinc-800">
-                                {shiftDetails[s.id].mutations.map((m) => (
-                                  <div key={m.id} className="flex justify-between p-1.5 hover:bg-zinc-800/20" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex-1">
-                                      <p className="font-medium text-zinc-300">
-                                        {m.deposit_sources?.name}
-                                      </p>
-                                      <p className="text-[10px] text-zinc-500">
-                                        {new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                                        {m.note ? ` · ${m.note}` : ""}
-                                      </p>
-                                    </div>
-                                    <span className={`font-semibold shrink-0 ml-2 ${Number(m.amount) < 0 ? "text-red-400" : "text-emerald-400"}`}>
-                                      {Number(m.amount) > 0 ? "+" : ""}{formatIDR(Number(m.amount))}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Modal>
-
-      <Modal
-        open={editShift !== null}
-        title="Edit Data Shift"
-        onClose={() => setEditShift(null)}
-      >
+      {/* ── Modal: Edit Data Shift ── */}
+      <Modal open={editShift !== null} title="Edit Data Shift" onClose={() => setEditShift(null)}>
         <form onSubmit={handleSaveShift} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Saldo Awal Konter">
-              <Input
-                type="number"
-                value={editOpening}
-                onChange={(e) => setEditOpening(e.target.value)}
-                required
-              />
+              <Input type="number" value={editOpening} onChange={(e) => setEditOpening(e.target.value)} required />
             </Field>
             <Field label="Saldo Awal Warung">
-              <Input
-                type="number"
-                value={editOpeningWarung}
-                onChange={(e) => setEditOpeningWarung(e.target.value)}
-                required
-              />
+              <Input type="number" value={editOpeningWarung} onChange={(e) => setEditOpeningWarung(e.target.value)} required />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Saldo Akhir Konter">
-              <Input
-                type="number"
-                value={editClosing}
-                onChange={(e) => setEditClosing(e.target.value)}
-                required
-              />
+              <Input type="number" value={editClosing} onChange={(e) => setEditClosing(e.target.value)} required />
             </Field>
             <Field label="Saldo Akhir Warung">
-              <Input
-                type="number"
-                value={editClosingWarung}
-                onChange={(e) => setEditClosingWarung(e.target.value)}
-                required
-              />
+              <Input type="number" value={editClosingWarung} onChange={(e) => setEditClosingWarung(e.target.value)} required />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Belanja/Pengeluaran Konter">
-              <Input
-                type="number"
-                value={editExpense}
-                onChange={(e) => setEditExpense(e.target.value)}
-                required
-              />
+            <Field label="Pengeluaran Konter">
+              <Input type="number" value={editExpense} onChange={(e) => setEditExpense(e.target.value)} required />
             </Field>
-            <Field label="Belanja/Pengeluaran Warung">
-              <Input
-                type="number"
-                value={editExpenseWarung}
-                onChange={(e) => setEditExpenseWarung(e.target.value)}
-                required
-              />
+            <Field label="Pengeluaran Warung">
+              <Input type="number" value={editExpenseWarung} onChange={(e) => setEditExpenseWarung(e.target.value)} required />
             </Field>
           </div>
           {editShiftError && <p className="text-sm text-red-400">{editShiftError}</p>}
@@ -908,23 +581,36 @@ export default function StaffPage() {
         </form>
       </Modal>
 
-      <Lightbox url={photoView} onClose={() => setPhotoView(null)} />
+      {/* ── Modal: Detail Shift ── */}
+      {selectedShift && (
+        <ShiftDetailModal
+          shift={selectedShift.shift}
+          staffName={staffMap[selectedShift.shift.staff_id] ?? selectedShift.shift.staff_id}
+          photoUrl={selectedShift.photoUrl}
+          details={detailsCache[selectedShift.shift.id] ?? null}
+          loading={detailLoading}
+          onClose={() => setSelectedShift(null)}
+          onEdit={() => handleStartEditShift(selectedShift.shift)}
+        />
+      )}
     </div>
   );
 }
 
-function CashLine({ label, opening, closing, variance }: {
-  label: string; opening: number; closing: number; variance: number | null;
+function CashSummary({ label, variance, strict = false }: {
+  label: string; variance: number | null; strict?: boolean;
 }) {
+  if (variance === null) return <span className="text-zinc-600">{label}: —</span>;
+  const isExact = variance === 0;
+  const color = strict
+    ? (isExact ? "text-emerald-500" : "text-red-400")
+    : (isExact ? "text-emerald-500" : variance > 0 ? "text-amber-400" : "text-red-400");
   return (
-    <p>
+    <span>
       <span className="text-zinc-500">{label}:</span>{" "}
-      {formatIDR(opening)} → {formatIDR(closing)}
-      {variance !== null && variance !== 0 && (
-        <span className={variance < 0 ? "text-red-400" : "text-emerald-400"}>
-          {" "}(selisih {variance > 0 ? "+" : ""}{formatIDR(variance)})
-        </span>
-      )}
-    </p>
+      <span className={color}>
+        {isExact ? "✓" : `${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
+      </span>
+    </span>
   );
 }
