@@ -9,9 +9,9 @@ import { colors } from "@/lib/theme";
 import { NumPad } from "@/components/numpad";
 
 type Shift = Database["public"]["Tables"]["shifts"]["Row"];
-type Field = "konter" | "warung" | "expKonter" | "expWarung";
+type Wallet = { id: string; name: string; balance: number };
 
-const FIELD_SETTERS: Field[] = ["konter", "warung", "expKonter", "expWarung"];
+// Field tetap (konter/warung/expKonter/expWarung) + field dompet dinamis `w:<sourceId>`.
 
 export default function EndShiftScreen() {
   const router = useRouter();
@@ -20,27 +20,28 @@ export default function EndShiftScreen() {
   const [txCount, setTxCount] = useState(0);
   const [konterCash, setKonterCash] = useState(0);
   const [warungCash, setWarungCash] = useState(0);
+  const [wallets, setWallets] = useState<Wallet[]>([]);
 
-  const [values, setValues] = useState<Record<Field, string>>({
+  const [values, setValues] = useState<Record<string, string>>({
     konter: "", warung: "", expKonter: "", expWarung: "",
   });
-  const [active, setActive] = useState<Field>("konter");
+  const [active, setActive] = useState<string>("konter");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [closed, setClosed] = useState<Shift | null>(null);
 
-  const num = (f: Field) => Number(values[f]) || 0;
+  const num = (f: string) => Number(values[f]) || 0;
 
   function appendDigit(digit: string) {
     setValues((prev) => {
-      const cur = prev[active];
+      const cur = prev[active] ?? "";
       const next = (cur + digit).replace(/^0+/, "");
-      return next.length > 9 ? prev : { ...prev, [active]: next };
+      return next.length > 12 ? prev : { ...prev, [active]: next };
     });
   }
 
   function deleteDigit() {
-    setValues((prev) => ({ ...prev, [active]: prev[active].slice(0, -1) }));
+    setValues((prev) => ({ ...prev, [active]: (prev[active] ?? "").slice(0, -1) }));
   }
 
   useEffect(() => {
@@ -64,6 +65,21 @@ export default function EndShiftScreen() {
       const cash = all.filter((t) => t.payment_method === "cash");
       setKonterCash(cash.filter((t) => t.segment === "konter").reduce((s, t) => s + Number(t.total), 0));
       setWarungCash(cash.filter((t) => t.segment === "warung").reduce((s, t) => s + Number(t.total), 0));
+
+      // Dompet aktif cabang ini → checkpoint saldo
+      const { data: srcs } = await supabase
+        .from("deposit_sources")
+        .select("id, name, balance")
+        .eq("branch_id", activeShift.branch_id ?? "")
+        .eq("is_active", true)
+        .order("name");
+      const ws = (srcs ?? []).map((s) => ({ id: s.id, name: s.name, balance: Number(s.balance) }));
+      setWallets(ws);
+      setValues((prev) => {
+        const next = { ...prev };
+        for (const w of ws) if (!(`w:${w.id}` in next)) next[`w:${w.id}`] = "";
+        return next;
+      });
     })();
   }, [router]);
 
@@ -71,12 +87,16 @@ export default function EndShiftScreen() {
     if (!shift) return;
     setSaving(true);
     setError("");
+    const walletCounts = wallets
+      .filter((w) => (values[`w:${w.id}`] ?? "") !== "")
+      .map((w) => ({ source_id: w.id, counted: num(`w:${w.id}`) }));
     const { data, error: rpcError } = await supabase.rpc("close_shift", {
       p_shift_id: shift.id,
       p_closing_cash: num("konter"),
       p_closing_cash_warung: num("warung"),
       p_expense_konter: num("expKonter"),
       p_expense_warung: num("expWarung"),
+      p_wallet_counts: walletCounts as never,
     });
     setSaving(false);
     if (rpcError) { setError(rpcError.message); return; }
@@ -97,6 +117,7 @@ export default function EndShiftScreen() {
     const durasiMs = new Date(closed.ended_at!).getTime() - new Date(closed.started_at).getTime();
     const h = Math.floor(durasiMs / 3_600_000);
     const m = Math.floor((durasiMs % 3_600_000) / 60_000);
+    const countedWallets = wallets.filter((w) => (values[`w:${w.id}`] ?? "") !== "");
     return (
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.doneHeader}>
@@ -126,6 +147,30 @@ export default function EndShiftScreen() {
           variance={Number(closed.cash_variance_warung ?? 0)}
           mode="omset"
         />
+
+        {countedWallets.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Cek Saldo Dompet</Text>
+            {countedWallets.map((w) => {
+              const counted = num(`w:${w.id}`);
+              const variance = counted - w.balance;
+              const exact = variance === 0;
+              return (
+                <View key={w.id} style={styles.walletResultRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.walletResultName}>{w.name}</Text>
+                    <Text style={styles.walletResultSub}>
+                      {`POS ${formatIDR(w.balance)} · nyata ${formatIDR(counted)}`}
+                    </Text>
+                  </View>
+                  <Text style={[styles.walletResultVar, { color: exact ? colors.primary : colors.danger }]}>
+                    {exact ? "✓ COCOK" : `${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
 
         <TouchableOpacity style={styles.button} onPress={handleFinish}>
           <Text style={styles.buttonText}>Selesai & Keluar</Text>
@@ -175,6 +220,41 @@ export default function EndShiftScreen() {
             accent="expense"
           />
         </View>
+
+        {wallets.length > 0 && (
+          <>
+            <SectionLabel>Cek Saldo Dompet (opsional)</SectionLabel>
+            <Text style={styles.helpText}>
+              Buka aplikasi dompet di HP, baca saldo nyata sekarang, lalu ketik di sini.
+              Selisih dicatat otomatis — tidak mengubah saldo aplikasi.
+            </Text>
+            {wallets.map((w) => {
+              const key = `w:${w.id}`;
+              const entered = (values[key] ?? "") !== "";
+              const variance = num(key) - w.balance;
+              return (
+                <TouchableOpacity
+                  key={w.id}
+                  style={[styles.walletRow, active === key && styles.walletRowActive]}
+                  onPress={() => setActive(key)}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.boxLabel, active === key && { color: colors.accent }]}>{w.name}</Text>
+                    <Text style={styles.boxHint}>{`POS: ${formatIDR(w.balance)}`}</Text>
+                  </View>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={styles.walletValue}>{formatIDR(num(key))}</Text>
+                    {entered && (
+                      <Text style={[styles.walletVarSmall, { color: variance === 0 ? colors.primary : colors.danger }]}>
+                        {variance === 0 ? "cocok" : `${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
+                      </Text>
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </>
+        )}
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
       </ScrollView>
@@ -271,10 +351,10 @@ function SegmentCard({ title, opening, sales, expense, expected, counted, varian
       <SummaryRow label="Kas seharusnya" value={formatIDR(expected)} />
       <SummaryRow label="Kas dihitung" value={formatIDR(counted)} />
       {isOmset && (
-        <SummaryRow 
-          label="Selisih Kas" 
-          value={`${variance > 0 ? "+" : ""}${formatIDR(variance)}`} 
-          valueColor={variance === 0 ? colors.text : variance < 0 ? colors.danger : colors.warning} 
+        <SummaryRow
+          label="Selisih Kas"
+          value={`${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
+          valueColor={variance === 0 ? colors.text : variance < 0 ? colors.danger : colors.warning}
         />
       )}
       <View style={[styles.varianceBanner, { backgroundColor: varBg, borderColor: varColor }]}>
@@ -311,6 +391,7 @@ const styles = StyleSheet.create({
   doneAccent: { width: 40, height: 3, backgroundColor: colors.primary },
   title: { fontSize: 22, fontWeight: "800", textAlign: "center", color: colors.text },
   subtitle: { fontSize: 13, color: colors.textMuted, textAlign: "center" },
+  helpText: { fontSize: 11, color: colors.textMuted, lineHeight: 16, marginBottom: 2 },
   sectionLabel: {
     fontSize: 10, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase",
     color: colors.textMuted, marginTop: 8,
@@ -328,6 +409,21 @@ const styles = StyleSheet.create({
   },
   boxHint: { fontSize: 9, color: colors.textMuted, opacity: 0.6 },
   boxValue: { fontSize: 18, fontWeight: "800", color: colors.text, marginTop: 2 },
+  walletRow: {
+    flexDirection: "row", alignItems: "center", gap: 10,
+    borderWidth: 1, borderColor: colors.border, borderRadius: 2,
+    backgroundColor: colors.field, paddingVertical: 10, paddingHorizontal: 12,
+  },
+  walletRowActive: { borderColor: colors.accent, backgroundColor: colors.card },
+  walletValue: { fontSize: 16, fontWeight: "800", color: colors.text },
+  walletVarSmall: { fontSize: 10, fontWeight: "700" },
+  walletResultRow: {
+    flexDirection: "row", alignItems: "center", gap: 10,
+    paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
+  },
+  walletResultName: { fontSize: 13, fontWeight: "700", color: colors.text },
+  walletResultSub: { fontSize: 10, color: colors.textMuted },
+  walletResultVar: { fontSize: 13, fontWeight: "800" },
   card: {
     backgroundColor: colors.card, borderRadius: 2, padding: 16,
     borderWidth: 1, borderColor: colors.border, gap: 8,

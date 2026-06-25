@@ -32,7 +32,19 @@ export type MutationRow = {
   deposit_sources: { name: string; branch_id: string } | null;
 };
 
-export type ShiftDetails = { transactions: TxRow[]; mutations: MutationRow[] };
+export type WalletCountRow = {
+  id: string;
+  expected_balance: number;
+  counted_balance: number;
+  variance: number;
+  deposit_sources: { name: string } | null;
+};
+
+export type ShiftDetails = {
+  transactions: TxRow[];
+  mutations: MutationRow[];
+  walletCounts: WalletCountRow[];
+};
 
 // ─── SegmentCard — port logika dari mobile end-shift.tsx ──────────────────────
 
@@ -349,6 +361,34 @@ export function ShiftDetailModal({
                     />
                   </div>
                 </div>
+
+                {/* Cek Saldo Dompet (checkpoint tutup shift) */}
+                {(details?.walletCounts.length ?? 0) > 0 && (
+                  <div>
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                      Cek Saldo Dompet ({details!.walletCounts.length})
+                    </p>
+                    <div className="divide-y divide-zinc-800 border border-zinc-800">
+                      {details!.walletCounts.map((w) => {
+                        const variance = Number(w.variance);
+                        const exact = variance === 0;
+                        return (
+                          <div key={w.id} className="flex items-center justify-between p-2.5">
+                            <div>
+                              <p className="text-xs font-medium text-zinc-300">{w.deposit_sources?.name ?? "—"}</p>
+                              <p className="text-[10px] text-zinc-500">
+                                POS {formatIDR(Number(w.expected_balance))} · nyata {formatIDR(Number(w.counted_balance))}
+                              </p>
+                            </div>
+                            <span className={`font-mono text-sm font-semibold tabular-nums ${exact ? "text-emerald-400" : "text-red-400"}`}>
+                              {exact ? "✓ COCOK" : `${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Transaksi */}
                 <div>

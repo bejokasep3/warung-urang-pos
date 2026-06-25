@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -536,6 +536,61 @@ export type Database = {
           },
         ]
       }
+      shift_wallet_counts: {
+        Row: {
+          branch_id: string
+          counted_balance: number
+          created_at: string
+          expected_balance: number
+          id: string
+          shift_id: string
+          source_id: string
+          variance: number
+        }
+        Insert: {
+          branch_id: string
+          counted_balance: number
+          created_at?: string
+          expected_balance: number
+          id?: string
+          shift_id: string
+          source_id: string
+          variance: number
+        }
+        Update: {
+          branch_id?: string
+          counted_balance?: number
+          created_at?: string
+          expected_balance?: number
+          id?: string
+          shift_id?: string
+          source_id?: string
+          variance?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_wallet_counts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_wallet_counts_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_wallet_counts_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "deposit_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shifts: {
         Row: {
           attendance_photo_path: string | null
@@ -738,6 +793,128 @@ export type Database = {
             columns: ["staff_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallet_statement_lines: {
+        Row: {
+          amount: number
+          branch_id: string
+          created_at: string
+          description: string | null
+          id: string
+          match_status: string
+          matched_mutation_id: string | null
+          occurred_at: string | null
+          statement_id: string
+        }
+        Insert: {
+          amount: number
+          branch_id: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          match_status?: string
+          matched_mutation_id?: string | null
+          occurred_at?: string | null
+          statement_id: string
+        }
+        Update: {
+          amount?: number
+          branch_id?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          match_status?: string
+          matched_mutation_id?: string | null
+          occurred_at?: string | null
+          statement_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_statement_lines_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_statement_lines_matched_mutation_id_fkey"
+            columns: ["matched_mutation_id"]
+            isOneToOne: false
+            referencedRelation: "deposit_mutations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_statement_lines_statement_id_fkey"
+            columns: ["statement_id"]
+            isOneToOne: false
+            referencedRelation: "wallet_statements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallet_statements: {
+        Row: {
+          branch_id: string
+          closing_balance: number | null
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          opening_balance: number | null
+          period_month: number
+          period_year: number
+          source_id: string
+          updated_at: string
+        }
+        Insert: {
+          branch_id: string
+          closing_balance?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          opening_balance?: number | null
+          period_month: number
+          period_year: number
+          source_id: string
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string
+          closing_balance?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          opening_balance?: number | null
+          period_month?: number
+          period_year?: number
+          source_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_statements_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_statements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_statements_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "deposit_sources"
             referencedColumns: ["id"]
           },
         ]
@@ -1010,6 +1187,7 @@ export type Database = {
           p_expense_konter?: number
           p_expense_warung?: number
           p_shift_id: string
+          p_wallet_counts?: Json
         }
         Returns: {
           attendance_photo_path: string | null
@@ -1184,6 +1362,19 @@ export type Database = {
           revenue: number
           tx_count: number
         }[]
+      }
+      save_wallet_reconciliation: {
+        Args: {
+          p_branch_id: string
+          p_closing: number
+          p_lines?: Json
+          p_month: number
+          p_note: string
+          p_opening: number
+          p_source_id: string
+          p_year: number
+        }
+        Returns: string
       }
       segment_summary: {
         Args: { p_branch_id?: string; p_from: string; p_to: string }

@@ -163,7 +163,7 @@ export default function StaffPage() {
     if (detailsCache[shift.id]) return;
     setDetailLoading(true);
     const sb = supabase();
-    const [txsRes, mutsRes] = await Promise.all([
+    const [txsRes, mutsRes, walletRes] = await Promise.all([
       sb.from("transactions")
         .select("id, total, payment_method, status, segment, note, customer_ref, created_at, source_id, deposit_sources(name), transaction_items(product_name, qty, unit_price, unit_cost)")
         .eq("shift_id", shift.id)
@@ -174,12 +174,16 @@ export default function StaffPage() {
         .gte("created_at", shift.started_at)
         .lte("created_at", shift.ended_at ?? new Date().toISOString())
         .order("created_at", { ascending: false }),
+      sb.from("shift_wallet_counts")
+        .select("id, expected_balance, counted_balance, variance, deposit_sources(name)")
+        .eq("shift_id", shift.id),
     ]);
     setDetailsCache((prev) => ({
       ...prev,
       [shift.id]: {
         transactions: (txsRes.data ?? []) as any[],
         mutations: (mutsRes.data ?? []) as any[],
+        walletCounts: (walletRes.data ?? []) as any[],
       },
     }));
     setDetailLoading(false);

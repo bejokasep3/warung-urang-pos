@@ -8,6 +8,7 @@ import { useBranch } from "@/lib/branch";
 import { Button, Card, Input, Spinner } from "@/components/ui";
 import { TabCek } from "./_tab-cek";
 import { TabLaporan } from "./_tab-laporan";
+import { TabRekonsiliasi } from "./_tab-rekonsiliasi";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -49,7 +50,7 @@ type Overview = {
 
 type DepositSource = { id: string; name: string; balance: number };
 type ReportDay = { warung_omset: number; konter_profit: number };
-type Tab = "live" | "cek" | "laporan";
+type Tab = "live" | "cek" | "laporan" | "rekonsiliasi";
 type FormMode =
   | null
   | "setoran-warung"
@@ -321,7 +322,7 @@ export default function KeuanganPage() {
 
       {/* Tab bar */}
       <div className="flex border-b border-zinc-800">
-        {(["live", "cek", "laporan"] as Tab[]).map((t) => (
+        {(["live", "cek", "laporan", "rekonsiliasi"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -331,7 +332,7 @@ export default function KeuanganPage() {
                 : "text-zinc-500 hover:text-zinc-300"
             }`}
           >
-            {t === "live" ? "Saldo Live" : t === "cek" ? "Cek Dompet" : "Laporan Bulanan"}
+            {t === "live" ? "Saldo Live" : t === "cek" ? "Cek Dompet" : t === "laporan" ? "Laporan Bulanan" : "Rekonsiliasi"}
           </button>
         ))}
       </div>
@@ -597,6 +598,9 @@ export default function KeuanganPage() {
           onMarginSaved={load}
         />
       )}
+
+      {/* ── TAB: REKONSILIASI ── */}
+      {tab === "rekonsiliasi" && <TabRekonsiliasi />}
     </div>
   );
 }
