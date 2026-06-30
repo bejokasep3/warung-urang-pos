@@ -9,6 +9,7 @@ import { Button, Card, Input, Spinner } from "@/components/ui";
 import { TabCek } from "./_tab-cek";
 import { TabLaporan } from "./_tab-laporan";
 import { TabRekonsiliasi } from "./_tab-rekonsiliasi";
+import { TabAnalisisLaba } from "./_tab-analisis-laba";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -50,7 +51,7 @@ type Overview = {
 
 type DepositSource = { id: string; name: string; balance: number };
 type ReportDay = { warung_omset: number; konter_profit: number };
-type Tab = "live" | "cek" | "laporan" | "rekonsiliasi";
+type Tab = "live" | "cek" | "laporan" | "rekonsiliasi" | "analisis";
 type FormMode =
   | null
   | "setoran-warung"
@@ -322,7 +323,7 @@ export default function KeuanganPage() {
 
       {/* Tab bar */}
       <div className="flex border-b border-zinc-800">
-        {(["live", "cek", "laporan", "rekonsiliasi"] as Tab[]).map((t) => (
+        {(["live", "cek", "laporan", "rekonsiliasi", "analisis"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -332,7 +333,11 @@ export default function KeuanganPage() {
                 : "text-zinc-500 hover:text-zinc-300"
             }`}
           >
-            {t === "live" ? "Live Balance" : t === "cek" ? "Check Wallet" : t === "laporan" ? "Monthly Report" : "Reconciliation"}
+            {t === "live" ? "Live Balance"
+              : t === "cek" ? "Check Wallet"
+              : t === "laporan" ? "Monthly Report"
+              : t === "rekonsiliasi" ? "Reconciliation"
+              : "Analisis Laba"}
           </button>
         ))}
       </div>
@@ -601,6 +606,9 @@ export default function KeuanganPage() {
 
       {/* ── TAB: REKONSILIASI ── */}
       {tab === "rekonsiliasi" && <TabRekonsiliasi />}
+
+      {/* ── TAB: ANALISIS LABA ── */}
+      {tab === "analisis" && <TabAnalisisLaba />}
     </div>
   );
 }
