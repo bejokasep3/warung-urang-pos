@@ -669,6 +669,99 @@ export type Database = {
           },
         ]
       }
+      stock_batch_consumptions: {
+        Row: {
+          batch_id: string
+          created_at: string
+          id: string
+          qty: number
+          transaction_item_id: string
+          unit_cost: number
+        }
+        Insert: {
+          batch_id: string
+          created_at?: string
+          id?: string
+          qty: number
+          transaction_item_id: string
+          unit_cost: number
+        }
+        Update: {
+          batch_id?: string
+          created_at?: string
+          id?: string
+          qty?: number
+          transaction_item_id?: string
+          unit_cost?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_batch_consumptions_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "stock_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_batch_consumptions_transaction_item_id_fkey"
+            columns: ["transaction_item_id"]
+            isOneToOne: false
+            referencedRelation: "transaction_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_batches: {
+        Row: {
+          branch_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          product_id: string
+          qty_received: number
+          qty_remaining: number
+          unit_cost: number
+        }
+        Insert: {
+          branch_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          product_id: string
+          qty_received: number
+          qty_remaining: number
+          unit_cost: number
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          product_id?: string
+          qty_received?: number
+          qty_remaining?: number
+          unit_cost?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_batches_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_batches_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transaction_items: {
         Row: {
           created_at: string
@@ -1066,6 +1159,19 @@ export type Database = {
         Returns: number
       }
       _reverse_item_stock: { Args: { p_item_id: string }; Returns: undefined }
+      _consume_stock_fifo: { Args: { p_item_id: string }; Returns: undefined }
+      _restore_stock_fifo: { Args: { p_item_id: string }; Returns: undefined }
+      _sync_product_stock: { Args: { p_product_id: string }; Returns: undefined }
+      _ensure_opening_batch: { Args: { p_product_id: string }; Returns: undefined }
+      add_stock_batch: {
+        Args: {
+          p_note?: string
+          p_product_id: string
+          p_qty: number
+          p_unit_cost: number
+        }
+        Returns: string
+      }
       adjust_cash: {
         Args: {
           p_amount: number

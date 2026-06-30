@@ -10,8 +10,10 @@ import {
   tableClass, thClass, tdClass,
 } from "@/components/ui";
 import { useBranch } from "@/lib/branch";
+import { TabBatch } from "./_tab-batch";
 
 type Product = Database["public"]["Tables"]["products"]["Row"];
+type Tab = "stok" | "batch" | "dompet";
 type DepositSource = Database["public"]["Tables"]["deposit_sources"]["Row"];
 type Mutation = Database["public"]["Tables"]["deposit_mutations"]["Row"];
 
@@ -24,6 +26,7 @@ const MUTATION_LABELS: Record<string, string> = {
 
 export default function InventoryPage() {
   const { branchId } = useBranch();
+  const [tab, setTab] = useState<Tab>("stok");
   const [physical, setPhysical] = useState<Product[] | null>(null);
   const [sources, setSources] = useState<DepositSource[]>([]);
   const [stockEdit, setStockEdit] = useState<{ product: Product; value: string } | null>(null);
@@ -161,6 +164,25 @@ export default function InventoryPage() {
         </Link>
       </div>
 
+      <div className="flex border-b border-zinc-800">
+        {(["stok", "batch", "dompet"] as Tab[]).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors ${
+              tab === t
+                ? "border-b-2 border-emerald-500 text-emerald-400"
+                : "text-zinc-500 hover:text-zinc-300"
+            }`}
+          >
+            {t === "stok" ? "Stok" : t === "batch" ? "Kulakan (Batch)" : "Dompet"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "batch" && <TabBatch onChanged={load} />}
+
+      {tab === "dompet" && (
       <Card
         title="Saldo Deposit (produk digital)"
         action={<Button variant="secondary" onClick={() => { setError(""); setNewSourceOpen(true); }}><Plus size={14} /> Sumber baru</Button>}
@@ -196,7 +218,9 @@ export default function InventoryPage() {
           </div>
         )}
       </Card>
+      )}
 
+      {tab === "stok" && (
       <Card title="Stok Produk Fisik" className="overflow-x-auto">
         {physical.length === 0 ? (
           <EmptyState message="Belum ada produk fisik" />
@@ -207,6 +231,7 @@ export default function InventoryPage() {
                 <th className={thClass}>Produk</th>
                 <th className={thClass}>Kategori</th>
                 <th className={thClass}>Stok</th>
+                <th className={thClass}>Modal aktif</th>
                 <th className={thClass}></th>
               </tr>
             </thead>
@@ -224,6 +249,7 @@ export default function InventoryPage() {
                         <Badge color={qty <= 5 ? "red" : qty <= 15 ? "yellow" : "green"}>{qty}</Badge>
                       )}
                     </td>
+                    <td className={`${tdClass} font-mono tabular-nums`}>{formatIDR(Number(p.cost))}</td>
                     <td className={tdClass}>
                       <Button
                         variant="ghost"
@@ -243,6 +269,7 @@ export default function InventoryPage() {
           </table>
         )}
       </Card>
+      )}
 
       <Modal
         open={stockEdit !== null}
@@ -258,6 +285,9 @@ export default function InventoryPage() {
               onChange={(e) => stockEdit && setStockEdit({ ...stockEdit, value: e.target.value })}
             />
           </Field>
+          <p className="text-[11px] text-amber-500/80">
+            Koreksi manual cepat. Untuk tambah stok dengan modal kulakan baru, pakai tab <strong>Kulakan (Batch)</strong> agar HPP-nya akurat.
+          </p>
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setStockEdit(null)}>Batal</Button>
