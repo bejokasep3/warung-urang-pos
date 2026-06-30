@@ -27,12 +27,22 @@ const KINDS: { value: DanaKind; label: string }[] = [
 
 type DepositSource = { id: string; name: string; balance: number };
 
+type TxItem = {
+  product_name: string;
+  qty: number;
+  unit_price: number;
+  unit_cost: number;
+};
+
 type PosMutation = {
   id: string;
   amount: number;
   type: string;
   note: string | null;
   created_at: string;
+  transaction_id: string | null;
+  profit: number | null; // computed from transaction_items
+  items: TxItem[];
 };
 
 // Baris kerja (editable). Status cocok dihitung turunan, tidak disimpan di sini.
@@ -50,6 +60,8 @@ type Line = {
 type ComputedLine = Line & {
   match_status: "matched" | "unmatched" | "ignored";
   matched_mutation_id: string | null;
+  profit: number | null;
+  items: TxItem[];
 };
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -135,7 +147,7 @@ function matchPerDay(lines: Line[], muts: PosMutation[]): {
 } {
   const pool = muts.map((m) => ({ ...m, taken: false }));
   const computed = lines.map<ComputedLine>((l) => {
-    if (l.ignored) return { ...l, match_status: "ignored", matched_mutation_id: null };
+    if (l.ignored) return { ...l, match_status: "ignored", matched_mutation_id: null, profit: null, items: [] };
     const day = l.occurred_at ? jktDay(l.occurred_at) : null;
     const hit = pool.find(
       (m) => !m.taken && Number(m.amount) === l.amount &&
@@ -143,12 +155,38 @@ function matchPerDay(lines: Line[], muts: PosMutation[]): {
     );
     if (hit) {
       hit.taken = true;
-      return { ...l, match_status: "matched", matched_mutation_id: hit.id };
+      return { ...l, match_status: "matched", matched_mutation_id: hit.id, profit: hit.profit, items: hit.items };
     }
-    return { ...l, match_status: "unmatched", matched_mutation_id: null };
+    return { ...l, match_status: "unmatched", matched_mutation_id: null, profit: null, items: [] };
   });
   const posOnly = pool.filter((m) => !m.taken);
   return { computed, posOnly };
+}
+
+// Normalisasi hasil query deposit_mutations (dengan join opsional ke transaction_items).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function parseMuts(rows: any[]): PosMutation[] {
+  return rows.map((m) => {
+    const items: TxItem[] = (m.transactions?.transaction_items ?? []).map((i: TxItem) => ({
+      product_name: i.product_name,
+      qty: Number(i.qty),
+      unit_price: Number(i.unit_price),
+      unit_cost: Number(i.unit_cost),
+    }));
+    const profit = items.length > 0
+      ? items.reduce((s, i) => s + (i.unit_price - i.unit_cost) * i.qty, 0)
+      : null;
+    return {
+      id: m.id,
+      amount: Number(m.amount),
+      type: m.type,
+      note: m.note,
+      created_at: m.created_at,
+      transaction_id: m.transaction_id ?? null,
+      profit,
+      items,
+    };
+  });
 }
 
 // ── Komponen utama ──────────────────────────────────────────────────────────
@@ -202,12 +240,12 @@ export function TabRekonsiliasi() {
     if (!sourceId) return;
     const { data } = await supabase()
       .from("deposit_mutations")
-      .select("id, amount, type, note, created_at")
+      .select("id, amount, type, note, created_at, transaction_id, transactions(transaction_items(product_name, qty, unit_price, unit_cost))")
       .eq("source_id", sourceId)
       .gte("created_at", periodRange.from)
       .lt("created_at", periodRange.to)
       .order("created_at", { ascending: true });
-    setMuts(((data ?? []) as PosMutation[]).map((m) => ({ ...m, amount: Number(m.amount) })));
+    setMuts(parseMuts(data ?? []));
   }, [sourceId, periodRange]);
 
   // Muat mutasi POS + statement tersimpan (jika ada).
@@ -217,7 +255,7 @@ export function TabRekonsiliasi() {
     const sb = supabase();
     const [mutRes, stmtRes] = await Promise.all([
       sb.from("deposit_mutations")
-        .select("id, amount, type, note, created_at")
+        .select("id, amount, type, note, created_at, transaction_id, transactions(transaction_items(product_name, qty, unit_price, unit_cost))")
         .eq("source_id", sourceId)
         .gte("created_at", periodRange.from)
         .lt("created_at", periodRange.to)
@@ -230,7 +268,7 @@ export function TabRekonsiliasi() {
         .maybeSingle(),
     ]);
     setLoading(false);
-    setMuts(((mutRes.data ?? []) as PosMutation[]).map((m) => ({ ...m, amount: Number(m.amount) })));
+    setMuts(parseMuts(mutRes.data ?? []));
 
     const stmt = stmtRes.data as {
       opening_balance: number | null; closing_balance: number | null; note: string | null;
@@ -395,6 +433,10 @@ export function TabRekonsiliasi() {
   const posNet = posIn + posOut;
   const netDiff = stmtNet - posNet;
   const unmatchedCount = computed.filter((l) => l.match_status === "unmatched").length;
+  const totalProfit = computed
+    .filter((l) => l.match_status === "matched" && l.profit != null)
+    .reduce((s, l) => s + (l.profit ?? 0), 0);
+  const matchedWithProfit = computed.filter((l) => l.match_status === "matched" && l.profit != null).length;
 
   function handleExport() {
     const src = sources.find((s) => s.id === sourceId);
@@ -410,14 +452,19 @@ export function TabRekonsiliasi() {
       [`Net variance (${srcName} − POS)`, netDiff],
       [`Unmatched rows (${srcName} only)`, unmatchedCount],
       ["POS-only mutations", posOnly.length],
+      [],
+      [`Laba bersih (${matchedWithProfit} transaksi matched)`, totalProfit],
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "Summary");
 
-    const lineRows = [["Date", "Time", "Type", "Description", "Amount", "Status"]];
+    const lineRows = [["Date", "Time", "Type", "Description", "Amount", "Status", "Produk", "Modal", "Laba"]];
     for (const l of computed) {
+      const produk = l.items.map((i) => `${i.product_name}${i.qty !== 1 ? ` ×${i.qty}` : ""}`).join(", ");
+      const modal = l.items.reduce((s, i) => s + i.unit_cost * i.qty, 0);
       lineRows.push([
         l.occurred_at ? jktDay(l.occurred_at) : "", fmtTime(l.occurred_at),
         l.kind, l.description, String(l.amount), l.match_status,
+        produk || "", l.items.length > 0 ? String(modal) : "", l.profit != null ? String(l.profit) : "",
       ]);
     }
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lineRows), `Transaksi ${srcName}`.slice(0, 31));
@@ -507,11 +554,16 @@ export function TabRekonsiliasi() {
 
       {/* Ringkasan */}
       {hasData && (
-        <div className="grid grid-cols-2 gap-px border border-zinc-800 bg-zinc-800 sm:grid-cols-4">
-          <Kpi label={`Net mutations ${srcName}`} value={formatIDR(stmtNet)} />
-          <Kpi label="Net mutations POS" value={formatIDR(posNet)} />
+        <div className="grid grid-cols-2 gap-px border border-zinc-800 bg-zinc-800 sm:grid-cols-5">
+          <Kpi label={`Net ${srcName}`} value={formatIDR(stmtNet)} />
+          <Kpi label="Net POS" value={formatIDR(posNet)} />
           <Kpi label="Net variance" value={`${netDiff > 0 ? "+" : ""}${formatIDR(netDiff)}`} danger={netDiff !== 0} accent={netDiff === 0} />
           <Kpi label="Unmatched" value={`${unmatchedCount} ${srcName} · ${posOnly.length} POS`} danger={unmatchedCount + posOnly.length > 0} accent={unmatchedCount + posOnly.length === 0} />
+          <Kpi
+            label={`Laba bersih (${matchedWithProfit} tx)`}
+            value={matchedWithProfit > 0 ? formatIDR(totalProfit) : "—"}
+            accent={matchedWithProfit > 0 && totalProfit > 0}
+          />
         </div>
       )}
 
@@ -604,46 +656,75 @@ function LineRow({ line, onPatch, onRemove, onToggleIgnore, onApply, applying }:
     status === "matched" ? "border-l-emerald-700" :
     status === "ignored" ? "border-l-zinc-700" : "border-l-red-700";
   return (
-    <div className={`flex flex-wrap items-center gap-2 border-l-2 px-3 py-1.5 ${tone} ${line.ignored ? "opacity-50" : ""}`}>
-      <span className="w-10 shrink-0 font-mono text-[10px] text-zinc-600">{fmtTime(line.occurred_at)}</span>
-      <select
-        value={line.kind}
-        onChange={(e) => onPatch({ kind: e.target.value as DanaKind })}
-        className="shrink-0 border border-zinc-800 bg-zinc-950 px-1 py-1 text-[11px] text-zinc-300 focus:border-emerald-500 focus:outline-none"
-      >
-        {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-      </select>
-      <input
-        value={line.description}
-        onChange={(e) => onPatch({ description: e.target.value })}
-        placeholder="description"
-        className="min-w-0 flex-1 border border-transparent bg-transparent px-1 py-1 text-xs text-zinc-300 focus:border-zinc-700 focus:bg-zinc-950 focus:outline-none"
-      />
-      <input
-        value={String(line.amount)}
-        inputMode="numeric"
-        onChange={(e) => { const n = parseNum(e.target.value); onPatch({ amount: isNaN(n) ? 0 : n }); }}
-        className={`w-28 shrink-0 border border-zinc-800 bg-zinc-950 px-1 py-1 text-right font-mono text-xs tabular-nums focus:border-emerald-500 focus:outline-none ${line.amount < 0 ? "text-red-400" : "text-emerald-400"}`}
-      />
-      <div className="flex shrink-0 items-center gap-1">
-        {status === "unmatched" && !line.ignored && line.occurred_at && (
-          <button onClick={onApply} disabled={applying} title="Apply to POS (backdated balance correction)"
-            className="flex items-center gap-0.5 border border-emerald-800 bg-emerald-950/30 px-1.5 py-1 text-[10px] uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/60 disabled:opacity-40">
-            <ArrowRightToLine size={11} /> {applying ? "…" : "Apply"}
+    <div className={`border-l-2 ${tone} ${line.ignored ? "opacity-50" : ""}`}>
+      <div className="flex flex-wrap items-center gap-2 px-3 py-1.5">
+        <span className="w-10 shrink-0 font-mono text-[10px] text-zinc-600">{fmtTime(line.occurred_at)}</span>
+        <select
+          value={line.kind}
+          onChange={(e) => onPatch({ kind: e.target.value as DanaKind })}
+          className="shrink-0 border border-zinc-800 bg-zinc-950 px-1 py-1 text-[11px] text-zinc-300 focus:border-emerald-500 focus:outline-none"
+        >
+          {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+        </select>
+        <input
+          value={line.description}
+          onChange={(e) => onPatch({ description: e.target.value })}
+          placeholder="description"
+          className="min-w-0 flex-1 border border-transparent bg-transparent px-1 py-1 text-xs text-zinc-300 focus:border-zinc-700 focus:bg-zinc-950 focus:outline-none"
+        />
+        <input
+          value={String(line.amount)}
+          inputMode="numeric"
+          onChange={(e) => { const n = parseNum(e.target.value); onPatch({ amount: isNaN(n) ? 0 : n }); }}
+          className={`w-28 shrink-0 border border-zinc-800 bg-zinc-950 px-1 py-1 text-right font-mono text-xs tabular-nums focus:border-emerald-500 focus:outline-none ${line.amount < 0 ? "text-red-400" : "text-emerald-400"}`}
+        />
+        <div className="flex shrink-0 items-center gap-1">
+          {status === "unmatched" && !line.ignored && line.occurred_at && (
+            <button onClick={onApply} disabled={applying} title="Apply to POS (backdated balance correction)"
+              className="flex items-center gap-0.5 border border-emerald-800 bg-emerald-950/30 px-1.5 py-1 text-[10px] uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/60 disabled:opacity-40">
+              <ArrowRightToLine size={11} /> {applying ? "…" : "Apply"}
+            </button>
+          )}
+          {status === "matched" && (
+            <span className="px-1 text-[10px] uppercase tracking-wider text-emerald-600">matched</span>
+          )}
+          <button onClick={onToggleIgnore} title={line.ignored ? "Enable" : "Ignore"}
+            className="border border-zinc-800 p-1 text-zinc-500 hover:text-zinc-200">
+            {line.ignored ? <Eye size={12} /> : <EyeOff size={12} />}
           </button>
-        )}
-        {status === "matched" && (
-          <span className="px-1 text-[10px] uppercase tracking-wider text-emerald-600">matched</span>
-        )}
-        <button onClick={onToggleIgnore} title={line.ignored ? "Enable" : "Ignore"}
-          className="border border-zinc-800 p-1 text-zinc-500 hover:text-zinc-200">
-          {line.ignored ? <Eye size={12} /> : <EyeOff size={12} />}
-        </button>
-        <button onClick={onRemove} title="Remove row"
-          className="border border-zinc-800 p-1 text-zinc-500 hover:text-red-400">
-          <Trash2 size={12} />
-        </button>
+          <button onClick={onRemove} title="Remove row"
+            className="border border-zinc-800 p-1 text-zinc-500 hover:text-red-400">
+            <Trash2 size={12} />
+          </button>
+        </div>
       </div>
+      {/* Detail produk + laba — hanya tampil jika matched dan ada data */}
+      {status === "matched" && line.items.length > 0 && (
+        <div className="mx-3 mb-1.5 border border-zinc-800/60 bg-zinc-950/60 px-2 py-1.5">
+          {line.items.map((item, i) => {
+            const itemProfit = (item.unit_price - item.unit_cost) * item.qty;
+            return (
+              <div key={i} className="flex items-center justify-between gap-2 text-[10px]">
+                <span className="truncate text-zinc-400">{item.product_name}{item.qty !== 1 ? ` ×${item.qty}` : ""}</span>
+                <div className="flex shrink-0 items-center gap-3 font-mono tabular-nums">
+                  <span className="text-zinc-600">modal {formatIDR(item.unit_cost * item.qty)}</span>
+                  <span className="text-zinc-500">jual {formatIDR(item.unit_price * item.qty)}</span>
+                  <span className={itemProfit >= 0 ? "text-emerald-400" : "text-red-400"}>
+                    laba {itemProfit >= 0 ? "+" : ""}{formatIDR(itemProfit)}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+          {line.profit != null && line.items.length > 1 && (
+            <div className="mt-1 flex justify-end border-t border-zinc-800 pt-1">
+              <span className="font-mono text-[10px] font-bold tabular-nums text-emerald-300">
+                Total laba: {line.profit >= 0 ? "+" : ""}{formatIDR(line.profit)}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
