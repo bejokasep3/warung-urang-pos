@@ -13,14 +13,14 @@ import { useBranch } from "@/lib/branch";
 import { TabBatch } from "./_tab-batch";
 
 type Product = Database["public"]["Tables"]["products"]["Row"];
-type Tab = "stok" | "batch" | "dompet";
+type Tab = "stok" | "batch";
 type DepositSource = Database["public"]["Tables"]["deposit_sources"]["Row"];
 type Mutation = Database["public"]["Tables"]["deposit_mutations"]["Row"];
 
 const MUTATION_LABELS: Record<string, string> = {
   topup: "Top-up",
-  sale: "Penjualan",
-  adjustment: "Penyesuaian",
+  sale: "Sale",
+  adjustment: "Adjustment",
   refund: "Refund (void)",
 };
 
@@ -107,7 +107,7 @@ export default function InventoryPage() {
         p_source_id: created.id,
         p_amount: Number(newSourceBalance),
         p_type: "topup",
-        p_note: "Saldo awal",
+        p_note: "Opening balance",
       });
     }
     setSaving(false);
@@ -134,7 +134,7 @@ export default function InventoryPage() {
   }
 
   async function handleDeleteMutation(m: Mutation) {
-    if (!window.confirm(`Hapus mutasi manual senilai ${formatIDR(Number(m.amount))}? Tindakan ini akan mengembalikan saldo dompet.`)) {
+    if (!window.confirm(`Delete manual mutation of ${formatIDR(Number(m.amount))}? This will reverse the wallet balance change.`)) {
       return;
     }
     setSaving(true);
@@ -160,12 +160,12 @@ export default function InventoryPage() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-lg font-bold">Inventory</h1>
         <Link href="/keuangan" className="text-[10px] uppercase tracking-widest text-emerald-600 hover:text-emerald-400">
-          Rekonsiliasi dompet → Keuangan
+          Wallet reconciliation → Finance
         </Link>
       </div>
 
       <div className="flex border-b border-zinc-800">
-        {(["stok", "batch", "dompet"] as Tab[]).map((t) => (
+        {(["stok", "batch"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -175,20 +175,21 @@ export default function InventoryPage() {
                 : "text-zinc-500 hover:text-zinc-300"
             }`}
           >
-            {t === "stok" ? "Stok" : t === "batch" ? "Kulakan (Batch)" : "Dompet"}
+            {t === "stok" ? "Stock & Wallet" : "Restock (Batch)"}
           </button>
         ))}
       </div>
 
       {tab === "batch" && <TabBatch onChanged={load} />}
 
-      {tab === "dompet" && (
+      {tab === "stok" && (
+      <div className="space-y-4">
       <Card
-        title="Saldo Deposit (produk digital)"
-        action={<Button variant="secondary" onClick={() => { setError(""); setNewSourceOpen(true); }}><Plus size={14} /> Sumber baru</Button>}
+        title="Deposit Balance (digital products)"
+        action={<Button variant="secondary" onClick={() => { setError(""); setNewSourceOpen(true); }}><Plus size={14} /> New source</Button>}
       >
         {sources.length === 0 ? (
-          <EmptyState message="Belum ada sumber deposit" />
+          <EmptyState message="No deposit sources yet" />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {sources.map((s) => (
@@ -196,7 +197,7 @@ export default function InventoryPage() {
                 <div className="flex items-center gap-2">
                   <Wallet size={15} className="text-emerald-400" />
                   <p className="flex-1 text-sm font-semibold">{s.name}</p>
-                  {!s.is_active && <Badge color="red">Nonaktif</Badge>}
+                  {!s.is_active && <Badge color="red">Inactive</Badge>}
                 </div>
                 <p className={`mt-1 text-lg font-bold ${Number(s.balance) < 0 ? "text-red-400" : ""}`}>
                   {formatIDR(Number(s.balance))}
@@ -210,7 +211,7 @@ export default function InventoryPage() {
                     Top-up
                   </Button>
                   <Button variant="ghost" className="!py-1 text-xs" onClick={() => openHistory(s)}>
-                    <History size={13} /> Riwayat
+                    <History size={13} /> History
                   </Button>
                 </div>
               </div>
@@ -218,20 +219,18 @@ export default function InventoryPage() {
           </div>
         )}
       </Card>
-      )}
 
-      {tab === "stok" && (
-      <Card title="Stok Produk Fisik" className="overflow-x-auto">
+      <Card title="Physical Product Stock" className="overflow-x-auto">
         {physical.length === 0 ? (
-          <EmptyState message="Belum ada produk fisik" />
+          <EmptyState message="No physical products yet" />
         ) : (
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Produk</th>
-                <th className={thClass}>Kategori</th>
-                <th className={thClass}>Stok</th>
-                <th className={thClass}>Modal aktif</th>
+                <th className={thClass}>Product</th>
+                <th className={thClass}>Category</th>
+                <th className={thClass}>Stock</th>
+                <th className={thClass}>Active cost</th>
                 <th className={thClass}></th>
               </tr>
             </thead>
@@ -244,7 +243,7 @@ export default function InventoryPage() {
                     <td className={tdClass}>{p.category ?? "—"}</td>
                     <td className={tdClass}>
                       {qty === null ? (
-                        <Badge color="gray">Tidak dilacak</Badge>
+                        <Badge color="gray">Not tracked</Badge>
                       ) : (
                         <Badge color={qty <= 5 ? "red" : qty <= 15 ? "yellow" : "green"}>{qty}</Badge>
                       )}
@@ -259,7 +258,7 @@ export default function InventoryPage() {
                           setStockEdit({ product: p, value: qty === null ? "" : String(qty) });
                         }}
                       >
-                        Ubah stok
+                        Edit stock
                       </Button>
                     </td>
                   </tr>
@@ -269,15 +268,16 @@ export default function InventoryPage() {
           </table>
         )}
       </Card>
+      </div>
       )}
 
       <Modal
         open={stockEdit !== null}
-        title={`Ubah stok: ${stockEdit?.product.name ?? ""}`}
+        title={`Edit stock: ${stockEdit?.product.name ?? ""}`}
         onClose={() => setStockEdit(null)}
       >
         <form onSubmit={saveStock} className="space-y-3">
-          <Field label="Jumlah stok (kosongkan untuk berhenti melacak)">
+          <Field label="Stock qty (leave empty to stop tracking)">
             <Input
               type="number"
               min="0"
@@ -286,32 +286,32 @@ export default function InventoryPage() {
             />
           </Field>
           <p className="text-[11px] text-amber-500/80">
-            Koreksi manual cepat. Untuk tambah stok dengan modal kulakan baru, pakai tab <strong>Kulakan (Batch)</strong> agar HPP-nya akurat.
+            Quick manual correction. To add stock with a new restock cost, use the <strong>Restock (Batch)</strong> tab for accurate COGS.
           </p>
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setStockEdit(null)}>Batal</Button>
-            <Button type="submit" disabled={saving}>Simpan</Button>
+            <Button type="button" variant="secondary" onClick={() => setStockEdit(null)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>Save</Button>
           </div>
         </form>
       </Modal>
 
       <Modal
         open={topup !== null}
-        title={`${topup?.type === "topup" ? "Top-up" : "Penyesuaian"}: ${topup?.source.name ?? ""}`}
+        title={`${topup?.type === "topup" ? "Top-up" : "Adjustment"}: ${topup?.source.name ?? ""}`}
         onClose={() => setTopup(null)}
       >
         <form onSubmit={saveTopup} className="space-y-3">
-          <Field label="Jenis">
+          <Field label="Type">
             <Select
               value={topup?.type ?? "topup"}
               onChange={(e) => topup && setTopup({ ...topup, type: e.target.value as "topup" | "adjustment" })}
             >
-              <option value="topup">Top-up (tambah saldo)</option>
-              <option value="adjustment">Penyesuaian (+/-)</option>
+              <option value="topup">Top-up (add balance)</option>
+              <option value="adjustment">Adjustment (+/-)</option>
             </Select>
           </Field>
-          <Field label="Nominal (Rp, boleh minus untuk penyesuaian)">
+          <Field label="Amount (Rp, negative for adjustment)">
             <Input
               type="number"
               value={topup?.amount ?? ""}
@@ -319,7 +319,7 @@ export default function InventoryPage() {
               required
             />
           </Field>
-          <Field label="Catatan (opsional)">
+          <Field label="Note (optional)">
             <Input
               value={topup?.note ?? ""}
               onChange={(e) => topup && setTopup({ ...topup, note: e.target.value })}
@@ -327,22 +327,22 @@ export default function InventoryPage() {
           </Field>
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setTopup(null)}>Batal</Button>
-            <Button type="submit" disabled={saving}>Simpan</Button>
+            <Button type="button" variant="secondary" onClick={() => setTopup(null)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>Save</Button>
           </div>
         </form>
       </Modal>
 
       <Modal
         open={historySource !== null}
-        title={`Riwayat: ${historySource?.name ?? ""}`}
+        title={`History: ${historySource?.name ?? ""}`}
         onClose={() => setHistorySource(null)}
       >
         {error && <p className="mb-3 text-xs text-red-400">{error}</p>}
         {!mutations ? (
           <Spinner />
         ) : mutations.length === 0 ? (
-          <EmptyState message="Belum ada mutasi" />
+          <EmptyState message="No mutations yet" />
         ) : (
           <div className="divide-y divide-zinc-800">
             {mutations.map((m) => (
@@ -350,7 +350,7 @@ export default function InventoryPage() {
                 <div>
                   <p className="font-medium">{MUTATION_LABELS[m.type] ?? m.type}</p>
                   <p className="text-xs text-zinc-500">
-                    {new Date(m.created_at).toLocaleString("id-ID")}
+                    {new Date(m.created_at).toLocaleString("en-US")}
                     {m.note ? ` · ${m.note}` : ""}
                   </p>
                 </div>
@@ -359,7 +359,7 @@ export default function InventoryPage() {
                     {Number(m.amount) > 0 ? "+" : ""}{formatIDR(Number(m.amount))}
                   </span>
                   {m.transaction_id ? (
-                    <span className="text-[10px] text-zinc-600" title="Mutasi dari transaksi kasir tidak bisa dihapus langsung.">
+                    <span className="text-[10px] text-zinc-600" title="Mutations from cashier transactions cannot be deleted directly.">
                       Locked
                     </span>
                   ) : (
@@ -369,7 +369,7 @@ export default function InventoryPage() {
                       onClick={() => handleDeleteMutation(m)}
                       disabled={saving}
                     >
-                      Hapus
+                      Delete
                     </Button>
                   )}
                 </div>
@@ -379,18 +379,18 @@ export default function InventoryPage() {
         )}
       </Modal>
 
-      <Modal open={newSourceOpen} title="Sumber Deposit Baru" onClose={() => setNewSourceOpen(false)}>
+      <Modal open={newSourceOpen} title="New Deposit Source" onClose={() => setNewSourceOpen(false)}>
         <form onSubmit={createSource} className="space-y-3">
-          <Field label="Nama (mis. Saldo Agen Pulsa, DANA, Rek. BCA)">
+          <Field label="Name (e.g. Pulsa Agent Balance, DANA, BCA Account)">
             <Input value={newSourceName} onChange={(e) => setNewSourceName(e.target.value)} required />
           </Field>
-          <Field label="Saldo awal (Rp)">
+          <Field label="Opening balance (Rp)">
             <Input type="number" min="0" value={newSourceBalance} onChange={(e) => setNewSourceBalance(e.target.value)} />
           </Field>
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setNewSourceOpen(false)}>Batal</Button>
-            <Button type="submit" disabled={saving}>Simpan</Button>
+            <Button type="button" variant="secondary" onClick={() => setNewSourceOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>Save</Button>
           </div>
         </form>
       </Modal>

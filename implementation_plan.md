@@ -1,124 +1,53 @@
-# Rencana Implementasi — Pengaturan Stok + Batch Kulakan (FIFO)
+# Rencana Implementasi — Impor Mutasi GoPay (Rekonsiliasi Dompet)
 
-**Tanggal:** 2026-06-30
-**Status:** ✅ SELESAI — migration `042` ter-apply ke LIVE, FIFO+void terverifikasi (uji rollback), UI tab Kulakan live. Cakupan **semua produk fisik** (`type='physical'`).
+**Tanggal:** 2026-07-01
+**Status:** ✅ SELESAI (relabel ke nama sumber + GoTagihan tebak-otomatis, sesuai keputusan user)
 
-## Tujuan
-Menambah pengelolaan stok berbasis **batch pembelian (kulakan)** untuk **produk fisik (voucher)**, di mana
-setiap batch punya **modal (HPP) sendiri**. Saat barang terjual, modal dihitung **FIFO**: habiskan stok
-batch lama dulu; kalau batch lama habis, lanjut ke batch baru dengan modal barunya.
+Scope: tambah format impor **PDF E-statement GoPay** ke tab Rekonsiliasi (`apps/web/src/app/(admin)/keuangan/_tab-rekonsiliasi.tsx`), sejajar dengan impor PDF DANA yang sudah ada. **Tanpa perubahan database** — penyimpanan rekonsiliasi (`wallet_statements` / `wallet_statement_lines`) sudah netral-sumber (menyimpan `kind`, `raw`, `amount`).
 
-## Keputusan (sudah dikonfirmasi user)
-- **Metode HPP: FIFO** — jual batch tertua dulu, modal mengikuti batch yang dikonsumsi.
-- **Input: form per-produk** (set jumlah masuk + modal/unit + catatan). *Upload gambar: BELUM, tahap berikutnya.*
-- **Cakupan: produk fisik (voucher) saja.** Digital tidak tersentuh.
-- **UI: tab khusus** di halaman Inventory.
+## Temuan dari sample (terverifikasi)
+Format GoPay = E-statement multi-halaman. Tiap transaksi tersebar di beberapa baris teks:
+```
+30/06/2026                                    ← tanggal DD/MM/YYYY
+20:01                                         ← jam HH:MM
+Ditransfer ke Sidik Mulyana 0520...CCWl       ← keterangan + awal ID transaksi
+6cFTx3ID                                       ← lanjutan ID (sering berakhir "ID")
+GoPay Saldo -Rp60.000                          ← metode + nominal
+```
+- **Tanda nominal = arah**: `-Rp` keluar, `Rp` masuk (sama seperti DANA).
+- Jenis transaksi: `Ditransfer ke` / `Diterima dari` (transfer), `GoPay top up` (top-up saldo), `GoTagihan` (bayar tagihan).
+- Baris **Coins** (`Coins dari A+ Rewards … GoPay Coins 20`) = poin loyalti, **bukan uang** → dilewati.
 
----
+**2 jebakan yang sudah saya buktikan lewat prototip pada PDF contoh:**
+1. **Baris lanjutan ID bisa mengandung "Rp"** (mis. ID `Rp6Ttj6ID`). Regex nominal naif `(-?)Rp([\d.]+)` salah baca top-up Rp399.000 jadi Rp6. → **wajib regex nominal ber-anchor akhir baris** `(-?)\s*Rp\s?(\d{1,3}(?:\.\d{3})*)\s*$` agar hanya cocok ke baris metode+nominal asli.
+2. **Header halaman menyusup** (`E-statement Halaman X…`, `Tanggal Transaksi ID transaksi…`) di tiap pergantian halaman → **wajib difilter** sebelum parsing.
 
-## 1. Perubahan Database
+Validasi prototip pada PDF contoh (Juni 2026, 274 transaksi): total **masuk = Rp10.259.000 PERSIS** sama dengan header GoPay "Total pemasukan"; keluar selisih Rp20 (= 20 GoPay Coins yang dipakai, bukan rupiah). Parser dianggap akurat.
 
-> Migration baru: `supabase/migrations/042_stock_batches_fifo.sql`.
-> Diterapkan via MCP `apply_migration`. Default ke **dev** dulu; ke **live** kalau user minta.
+## 1. Parser baru `apps/web/src/lib/gopay-parser.ts`
+Mirror `dana-parser.ts`. **Reuse tipe `ParsedLine` & `DanaKind`** dari `dana-parser.ts` agar tipe `Line` di tab rekonsiliasi tidak berubah.
+- `parseGopayLines(lines: string[])`: filter header → cari blok antar-tanggal → ambil nominal (regex anchor-akhir) → keterangan = baris pertama blok dengan ID di-strip (`\s+\d{8,}[A-Za-z0-9]*$`) → lewati blok tanpa nominal Rp (Coins).
+- `classifyGopay(text)`: `Ditransfer ke|Diterima dari` → `transfer`; `top up` → `topup`; `GoTagihan` → `lainnya` (user bisa ubah ke pulsa/token/PLN); selain itu `lainnya`.
+- `parseGopayPdf(buffer)`: ekstraksi teks pdfjs identik dengan `parseDanaPdf` (loader, worker, `hasEOL`).
 
-### 1a. Tabel `stock_batches`
-Riwayat tiap kulakan + sisa stok per batch (sumber kebenaran FIFO).
+## 2. Tab Rekonsiliasi — tombol impor "PDF GoPay"
+- Generalkan `handlePdf` menjadi `handlePdf(file, parser)` (terima fungsi parser), atau handler kedua `handleGopayPdf`. Tambah satu `<label>`+input file "PDF GoPay" di samping "PDF DANA" (ikon `FileText`, warna biru agar beda dari DANA hijau).
+- Sisa alur tak berubah: hasil parse → `Line[]` → cocok per hari (nominal sama + hari sama) → simpan via `save_wallet_reconciliation` (sudah ada).
 
-| kolom | tipe | ket |
-|---|---|---|
-| `id` | uuid pk | |
-| `branch_id` | uuid not null | RLS scoped |
-| `product_id` | uuid not null → products | |
-| `qty_received` | numeric(14,2) not null | jumlah masuk |
-| `qty_remaining` | numeric(14,2) not null | sisa belum terjual (untuk FIFO) |
-| `unit_cost` | numeric(14,2) not null | modal/unit batch ini |
-| `note` | text | opsional |
-| `created_by` | uuid | staff pencatat |
-| `created_at` | timestamptz default now() | urutan FIFO |
+## 3. Relabel "DANA" → netral (agar benar untuk GoPay)
+Tab kini menulis "DANA" di beberapa tempat padahal sumber dipilih lewat dropdown (DANA/GoPay/SeaBank). Saya ganti ke nama sumber terpilih / istilah netral:
+- KPI "Mutasi bersih DANA" → "Mutasi bersih **{nama sumber}**" (atau "Statement").
+- Header kolom "DANA (statement)" → nama sumber; teks bantuan & sheet export "Transaksi DANA" → "Transaksi {sumber}".
+- Tidak mengubah logika apa pun, murni label.
 
-RLS: mirror `products` (`is_super_admin() or branch_id = current_branch()`); guard insert/update lewat RPC.
-Index: `(product_id, created_at)` untuk konsumsi FIFO, `(branch_id)`.
+## Tidak ada perubahan DB
+`wallet_statement_lines.kind` bertipe teks bebas; `classifyGopay` memetakan ke nilai `DanaKind` yang sudah dipakai. Tak ada migration, tak perlu `generate_typescript_types`.
 
-### 1b. Tabel `stock_batch_consumptions`
-Catatan batch mana yang terpakai per item transaksi — supaya **void bisa mengembalikan stok ke batch yang benar**.
+## Butuh konfirmasi
+1. **Relabel "DANA" → nama sumber / "Statement"** (bagian 3) — saya kerjakan, atau biarkan label "DANA" apa adanya dan cukup tambah tombol GoPay saja?
+2. **`GoTagihan` dipetakan ke `lainnya`** (default). Atau mau saya coba pisahkan (mis. tagihan listrik → token)? Default `lainnya` lebih aman; user tinggal edit per baris.
 
-| kolom | tipe |
-|---|---|
-| `id` | uuid pk |
-| `transaction_item_id` | uuid → transaction_items (on delete cascade) |
-| `batch_id` | uuid → stock_batches |
-| `qty` | numeric(14,2) |
-| `unit_cost` | numeric(14,2) (snapshot) |
-| `created_at` | timestamptz default now() |
-
-### 1c. RPC `add_stock_batch(p_product_id, p_qty, p_unit_cost, p_note default null)`
-`security definer`, guard `is_admin()`/staff + cek produk milik cabang & `type='physical'`.
-- Insert `stock_batches` (`qty_remaining = p_qty`, `created_by = auth.uid()`).
-- Panggil `_sync_product_stock(p_product_id)`.
-
-### 1d. Helper `_sync_product_stock(p_product_id)`
-- `products.stock_qty = Σ qty_remaining` semua batch produk.
-- `products.cost = unit_cost` batch tertua yang `qty_remaining > 0` (= batch yang sedang dijual / front FIFO). Kalau tak ada sisa, biarkan cost terakhir.
-
-### 1e. Modifikasi `_apply_item_stock` (potong stok saat jual)
-Untuk produk **physical + ada batch**:
-- Loop batch `order by created_at asc where qty_remaining > 0`, konsumsi sampai `qty` terpenuhi.
-- Tiap batch terpakai: kurangi `qty_remaining`, insert `stock_batch_consumptions`, akumulasi `Σ(qty×unit_cost)`.
-- Kalau stok batch **kurang** dari qty (oversell): sisa qty pakai `products.cost` sebagai fallback (tidak memblok penjualan).
-- Set `transaction_items.unit_cost = total_cost / qty` (modal FIFO tertimbang) → laba otomatis benar di semua laporan.
-- Panggil `_sync_product_stock`.
-- Produk physical **tanpa batch** (data lama) → perilaku LAMA tetap (kurangi `stock_qty`, `unit_cost` tak diubah). **Backward-compatible.**
-
-### 1f. Modifikasi `_reverse_item_stock` (void / batal)
-Untuk produk physical:
-- Kalau ada `stock_batch_consumptions` utk item → kembalikan `qty_remaining` per batch, hapus baris konsumsi, `_sync_product_stock`.
-- Kalau tidak ada (data lama) → perilaku LAMA (`stock_qty + qty`).
-
-### 1g. Integrasi `aset_voucher` (Keuangan)
-`treasury_overview` & `konter_capital_overview` (migration 022) menghitung Stok Voucher = `Σ stock_qty × products.cost`.
-Dengan multi-batch ini tak akurat. Ubah jadi:
-- Nilai voucher = `Σ(qty_remaining × unit_cost)` dari `stock_batches` untuk produk kategori voucher (per cabang),
-- **Fallback** ke `stock_qty × products.cost` untuk produk voucher yang belum punya batch (data lama).
-
----
-
-## 2. Perubahan Web (`apps/web`)
-
-### 2a. Restrukturisasi `/inventory` jadi tab (mirror pola `/keuangan`)
-Tab bar + ekstrak komponen ke file `_tab-*.tsx`:
-- **Tab "Stok"** — tabel produk fisik existing (badge stok + "Ubah stok" manual), ditambah kolom **Modal aktif** & **jml batch**.
-- **Tab "Kulakan (Batch)"** — *BARU*:
-  - Form catat batch: pilih produk fisik → jumlah masuk → modal/unit → catatan → `add_stock_batch`.
-  - Per produk: daftar batch aktif (sisa qty, modal, tanggal) urut FIFO; badge **"sedang dijual"** di batch front.
-- **Tab "Dompet"** — kartu saldo deposit existing (dipindah dari halaman utama).
-
-Semua query tetap pakai `useBranch()` + gate `if (!branchId) return;` + `branch_id` (sesuai konvensi).
-
-### 2b. Komponen UI
-Pakai komponen existing (`Card/Button/Input/Field/Modal/Badge/table*`). Tema dark lancip, angka tabular — sesuai konvensi.
-
----
-
-## 3. Tipe & Codegen
-- `generate_typescript_types` via MCP setelah migration → update `packages/shared/src/database.types.ts`
-  (tabel `stock_batches`, `stock_batch_consumptions`, RPC `add_stock_batch`). Collapse overload bila muncul (sesuai aturan).
-
----
-
-## 4. Urutan Kerja
-1. Tulis & terapkan migration `042` (dev dulu / live bila diminta).
-2. Regenerate types, rapikan `database.types.ts`.
-3. Restrukturisasi `/inventory` ke tab + tab Kulakan baru.
-4. `cd apps/web && npx tsc --noEmit` + build cek.
-5. Verifikasi di preview: catat batch → jual (seed) → cek `unit_cost` FIFO benar → void → stok balik.
-
-## 5. Risiko & Catatan
-- **Tidak menyentuh `transactions` UPDATE** (aman dari isu `updated_at`). FIFO hanya UPDATE `transaction_items` & `stock_batches`.
-- **Oversell** dibiarkan (fallback `products.cost`) supaya tak memblok kasir; bisa diperketat nanti.
-- **`create_sale` `p_cost` override** diabaikan untuk produk physical ber-batch (FIFO yang menentukan) — sesuai tujuan.
-- **Mobile**: tidak ada perubahan native; alur jual kasir tetap sama (FIFO transparan di backend).
-- Tahap berikutnya (di luar scope): upload gambar nota batch.
-
-## 6. Butuh Konfirmasi
-1. **Lokasi terap migration**: dev (`izkdvojjcdsanthptutl`) dulu, atau langsung live (`xcxfafvkzorevpoeozjf`)?
-2. **Identifikasi voucher**: pakai `category='voucher'` (seperti `aset_voucher` sekarang) atau semua produk `type='physical'`?
+## Urutan kerja
+1. Buat `apps/web/src/lib/gopay-parser.ts`.
+2. Edit `_tab-rekonsiliasi.tsx`: tombol "PDF GoPay" + (opsional) relabel.
+3. `cd apps/web && npx tsc --noEmit`, lalu verifikasi via preview (impor PDF contoh, cek total cocok header).

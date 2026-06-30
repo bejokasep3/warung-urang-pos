@@ -10,7 +10,7 @@ type Field = "konter" | "warung";
 
 export default function OpeningCashScreen() {
   const router = useRouter();
-  const { photoPath } = useLocalSearchParams<{ photoPath: string }>();
+  const { photoPath, branchId } = useLocalSearchParams<{ photoPath: string; branchId: string }>();
   const [konter, setKonter] = useState("");
   const [warung, setWarung] = useState("");
   const [active, setActive] = useState<Field>("konter");
@@ -39,6 +39,7 @@ export default function OpeningCashScreen() {
       p_opening_cash: konterNum,
       p_opening_cash_warung: warungNum,
       p_photo_path: photoPath ?? "",
+      p_branch_id: branchId || undefined,
     });
     if (rpcError) {
       if (rpcError.message.includes("shift aktif")) {

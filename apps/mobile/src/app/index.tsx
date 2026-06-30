@@ -25,7 +25,7 @@ export default function Gate() {
         .eq("staff_id", session.user.id)
         .eq("status", "active")
         .maybeSingle();
-      router.replace(shift ? "/pos" : "/attendance");
+      router.replace(shift ? "/pos" : "/pilih-warung");
     })();
   }, [router]);
 

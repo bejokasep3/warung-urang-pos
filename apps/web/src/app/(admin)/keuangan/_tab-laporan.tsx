@@ -19,10 +19,10 @@ function weekOf(day: number): 1 | 2 | 3 | 4 {
   return 4;
 }
 
-const WEEK_RANGES = ["1–7", "8–14", "15–21", "22–akhir"];
+const WEEK_RANGES = ["1–7", "8–14", "15–21", "22–end"];
 const MONTHS = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
 ];
 
 
@@ -124,7 +124,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
   }
 
   if (!ready) return <Spinner />;
-  if (!branchId) return <EmptyState message="Pilih cabang terlebih dahulu." />;
+  if (!branchId) return <EmptyState message="Please select a branch first." />;
 
   const totalWarungOmset   = rows ? rows.reduce((s, r) => s + r.warung_omset, 0) : 0;
   const totalWarungExpense = rows ? rows.reduce((s, r) => s + r.warung_expense, 0) : 0;
@@ -152,7 +152,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
     <div className="space-y-4">
       {/* Kontrol bar */}
       <div className="flex flex-wrap items-center gap-2 border border-zinc-800 bg-zinc-900 px-3 py-2">
-        <span className="text-[10px] uppercase tracking-widest text-zinc-500">Laporan</span>
+        <span className="text-[10px] uppercase tracking-widest text-zinc-500">Report</span>
         <div className="ml-1 flex items-center gap-1">
           <select
             value={month}
@@ -178,7 +178,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
           <span className="text-xs text-zinc-500">%</span>
           <Button variant="secondary" onClick={handleSaveMargin} disabled={savingMargin} className="py-1.5 text-xs">
             <Save size={12} />
-            {marginSaved ? "Tersimpan" : "Simpan"}
+            {marginSaved ? "Saved" : "Save"}
           </Button>
         </div>
         <div className="ml-auto">
@@ -199,56 +199,56 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
             <div className="flex flex-col gap-2 border-l-2 border-l-amber-700 bg-zinc-900 p-3">
               <p className="text-[10px] font-bold uppercase tracking-widest text-amber-700">Warung</p>
               <div className="grid grid-cols-3 gap-2">
-                <LKpi label="Omset" value={formatIDR(totalWarungOmset)} sub={`avg ${formatIDR(avgHarian)}/hr`} />
-                <LKpi label={`Laba ${marginPct}%`} value={formatIDR(labaWarung)} accent />
-                <LKpi label="Belanja" value={formatIDR(totalWarungExpense)} muted />
+                <LKpi label="Revenue" value={formatIDR(totalWarungOmset)} sub={`avg ${formatIDR(avgHarian)}/day`} />
+                <LKpi label={`Profit ${marginPct}%`} value={formatIDR(labaWarung)} accent />
+                <LKpi label="Expenses" value={formatIDR(totalWarungExpense)} muted />
               </div>
             </div>
             <div className="flex flex-col gap-2 border-l-2 border-l-emerald-700 bg-zinc-900 p-3">
               <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-700">Konter</p>
               <div className="grid grid-cols-3 gap-2">
-                <LKpi label="Omset" value={formatIDR(totalKonterOmset)} sub={`${totalKonterTx} tx`} />
-                <LKpi label="Bersih" value={formatIDR(totalKonterLaba)} accent />
-                <LKpi label="Belanja" value={formatIDR(totalKonterExpense)} muted />
+                <LKpi label="Revenue" value={formatIDR(totalKonterOmset)} sub={`${totalKonterTx} tx`} />
+                <LKpi label="Net" value={formatIDR(totalKonterLaba)} accent />
+                <LKpi label="Expenses" value={formatIDR(totalKonterExpense)} muted />
               </div>
             </div>
             <div className="flex flex-col gap-2 border-l-2 border-l-zinc-600 bg-zinc-900 p-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-600">Gabungan</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-600">Combined</p>
               <div className="grid grid-cols-3 gap-2">
-                <LKpi label="Total Laba" value={formatIDR(totalLaba)} accent large />
-                <LKpi label="Total Setoran" value={formatIDR(totalSetoran)} sub={totalSetoran > 0 ? "sudah diambil" : "belum ada"} />
-                <LKpi label="Uang Transit" value={transitHeld != null ? formatIDR(transitHeld) : "—"} sub="belum ke owner" muted />
+                <LKpi label="Total Profit" value={formatIDR(totalLaba)} accent large />
+                <LKpi label="Total Withdrawn" value={formatIDR(totalSetoran)} sub={totalSetoran > 0 ? "taken out" : "none yet"} />
+                <LKpi label="In Transit" value={transitHeld != null ? formatIDR(transitHeld) : "—"} sub="pending to owner" muted />
               </div>
             </div>
           </div>
 
           {rows.length === 0 ? (
-            <EmptyState message="Tidak ada data di bulan ini." />
+            <EmptyState message="No data for this month." />
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
               {/* KARTU WARUNG — cash book */}
               <div className="border border-zinc-800 bg-zinc-900">
                 <div className="flex items-center border-b border-amber-900/40 bg-amber-950/20 px-4 py-3">
-                  <h2 className="text-[10px] font-bold uppercase tracking-widest text-amber-400">Warung — Kelontong</h2>
-                  <span className="ml-2 text-[10px] text-zinc-600">Arus kas tunai (dari shifts)</span>
+                  <h2 className="text-[10px] font-bold uppercase tracking-widest text-amber-400">Warung — Grocery</h2>
+                  <span className="ml-2 text-[10px] text-zinc-600">Cash flow (from shifts)</span>
                 </div>
                 {warungCashBook.length > 0 && (
                   <div className="border-b border-zinc-800 p-3 space-y-1">
-                    <BKRow label="SALDO AWAL" value={warungCashOpeningBulan} highlight="neutral" />
-                    <BKRow label="Pemasukan (Omset)" value={totalWarungIn} highlight="plus" />
-                    <BKRow label="− Pengeluaran" value={totalWarungOut} highlight="minus" />
+                    <BKRow label="OPENING BALANCE" value={warungCashOpeningBulan} highlight="neutral" />
+                    <BKRow label="Income (Revenue)" value={totalWarungIn} highlight="plus" />
+                    <BKRow label="− Expenses" value={totalWarungOut} highlight="minus" />
                     <div className="mt-1 border-t border-zinc-700 pt-1.5 flex items-center justify-between">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-300">= Saldo Akhir</span>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-300">= Closing Balance</span>
                       <span className="tabular-nums text-sm font-bold text-amber-300">{formatIDR(warungCashClosingBulan ?? 0)}</span>
                     </div>
-                    <p className="text-[10px] text-zinc-600 pt-0.5">Laba warung (margin {marginPct}%) → lihat strip Total Laba di bawah.</p>
+                    <p className="text-[10px] text-zinc-600 pt-0.5">Warung profit (margin {marginPct}%) → see Total Profit strip below.</p>
                   </div>
                 )}
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-widest text-zinc-500 bg-zinc-950">
-                        <LTh>TGL</LTh><LTh right>SALDO AWAL</LTh><LTh right>PEMASUKAN (OMSET)</LTh><LTh right>PENGELUARAN (BELANJA)</LTh><LTh right>SALDO AKHIR</LTh>
+                        <LTh>DATE</LTh><LTh right>OPENING</LTh><LTh right>INCOME (REVENUE)</LTh><LTh right>EXPENSES</LTh><LTh right>CLOSING</LTh>
                       </tr>
                     </thead>
                     <tbody>
@@ -286,14 +286,14 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                     </tbody>
                     <tfoot className="border-t-2 border-zinc-700 bg-zinc-950">
                       <tr>
-                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-zinc-400">Total</td>
+                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-zinc-400">TOTAL</td>
                         <LTd muted small>{formatIDR(warungCashOpeningBulan)}</LTd>
                         <LTd accent small>{formatIDR(totalWarungIn)}</LTd>
                         <LTd warn small>{formatIDR(totalWarungOut)}</LTd>
                         <LTd accent bold>{formatIDR(warungCashClosingBulan ?? 0)}</LTd>
                       </tr>
                       <tr>
-                        <td className="pb-2 pl-3 text-[10px] uppercase tracking-wider text-amber-700">Laba Warung {marginPct}%</td>
+                        <td className="pb-2 pl-3 text-[10px] uppercase tracking-wider text-amber-700">Warung Profit {marginPct}%</td>
                         <td /><td /><td />
                         <td className="pb-2 pr-2 text-right tabular-nums font-semibold text-amber-400">{formatIDR(labaWarung)}</td>
                       </tr>
@@ -306,20 +306,20 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
               <div className="border border-zinc-800 bg-zinc-900">
                 <div className="flex items-center border-b border-emerald-900/40 bg-emerald-950/20 px-4 py-3">
                   <h2 className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Konter — Digital</h2>
-                  <span className="ml-2 text-[10px] text-zinc-600">Arus kas tunai (dari shifts)</span>
+                  <span className="ml-2 text-[10px] text-zinc-600">Cash flow (from shifts)</span>
                 </div>
                 {cashBook.length > 0 && (
                   <div className="border-b border-zinc-800 p-3 space-y-1">
-                    <BKRow label="TOTAL OMSET" value={totalKonterIn} highlight="plus" />
-                    <BKRow label="− TOTAL BELANJA" value={totalKonterOut} highlight="minus" />
-                    <BKRow label="TOTAL LABA" value={totalKonterLaba} highlight="plus" />
+                    <BKRow label="TOTAL REVENUE" value={totalKonterIn} highlight="plus" />
+                    <BKRow label="− TOTAL EXPENSES" value={totalKonterOut} highlight="minus" />
+                    <BKRow label="TOTAL PROFIT" value={totalKonterLaba} highlight="plus" />
                   </div>
                 )}
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-widest text-zinc-500 bg-zinc-950">
-                        <LTh>TGL</LTh><LTh right>OMSET</LTh><LTh right>BELANJA</LTh><LTh right>LABA</LTh>
+                        <LTh>DATE</LTh><LTh right>REVENUE</LTh><LTh right>EXPENSES</LTh><LTh right>PROFIT</LTh>
                       </tr>
                     </thead>
                     <tbody>
@@ -358,7 +358,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                     </tbody>
                     <tfoot className="border-t-2 border-zinc-700 bg-zinc-950">
                       <tr>
-                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-zinc-400">Total</td>
+                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-zinc-400">TOTAL</td>
                         <LTd accent small>{formatIDR(totalKonterIn)}</LTd>
                         <LTd warn small>{formatIDR(totalKonterOut)}</LTd>
                         <LTd accent bold>{formatIDR(totalKonterLaba)}</LTd>
@@ -373,7 +373,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
           {/* Total Laba strip */}
           <div className="flex items-center justify-between border border-emerald-900/50 bg-emerald-950/20 px-4 py-3">
             <span className="text-[10px] font-semibold uppercase tracking-widest text-emerald-700">
-              Total Laba — {MONTHS[month - 1]} {year}
+              Total Profit — {MONTHS[month - 1]} {year}
             </span>
             <span className="text-xl font-bold tabular-nums text-emerald-400">{formatIDR(totalLaba)}</span>
           </div>
@@ -385,7 +385,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
               className="flex w-full items-center justify-between px-3 py-2"
             >
               <span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
-                Rekap Kas <span className="text-zinc-700">(opsional · untuk export FORMAT-LAMA)</span>
+                Cash Summary <span className="text-zinc-700">(optional · for OLD-FORMAT export)</span>
               </span>
               {showRecon ? <ChevronUp size={14} className="text-zinc-500" /> : <ChevronDown size={14} className="text-zinc-500" />}
             </button>
@@ -412,7 +412,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                 ))}
                 <div className="col-span-3 sm:col-span-5">
                   <label className="block">
-                    <span className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Catatan</span>
+                    <span className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Notes</span>
                     <Input value={recon.catatan} onChange={e => setReconField("catatan", e.target.value)} className="py-1.5 text-xs" />
                   </label>
                 </div>

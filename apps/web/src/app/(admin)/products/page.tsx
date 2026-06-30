@@ -121,13 +121,13 @@ export default function ProductsPage() {
   }
 
   async function handleDelete(p: Product) {
-    if (!confirm(`Hapus produk "${p.name}"? Tindakan ini permanen.`)) return;
+    if (!confirm(`Delete product "${p.name}"? This action is permanent.`)) return;
     const sb = supabase();
     const { error: dbError } = await sb.from("products").delete().eq("id", p.id);
     if (dbError) {
       // Produk sudah dipakai di transaksi (foreign key) — tawarkan nonaktifkan
       const ok = confirm(
-        `"${p.name}" tidak bisa dihapus karena sudah punya riwayat transaksi.\n\nNonaktifkan saja (disembunyikan dari POS, riwayat tetap utuh)?`,
+        `"${p.name}" cannot be deleted because it already has transaction history.\n\nDeactivate instead (hidden from POS, history stays intact)?`,
       );
       if (ok) {
         await sb.from("products").update({ is_active: false }).eq("id", p.id);
@@ -173,7 +173,7 @@ export default function ProductsPage() {
       const { data: created, error: dbError } = await sb
         .from("products").insert(payload).select("id").single();
       if (dbError || !created) {
-        setError(dbError?.message ?? "Gagal menyimpan");
+        setError(dbError?.message ?? "Failed to save");
         setSaving(false);
         return;
       }
@@ -239,12 +239,12 @@ export default function ProductsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-bold">Produk</h1>
-        <Button onClick={openCreate}><Plus size={15} /> Tambah</Button>
+        <h1 className="text-lg font-bold">Products</h1>
+        <Button onClick={openCreate}><Plus size={15} /> Add</Button>
       </div>
 
       <Input
-        placeholder="Cari produk / kategori..."
+        placeholder="Search product / category..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className="max-w-sm"
@@ -252,17 +252,17 @@ export default function ProductsPage() {
 
       <Card className="overflow-x-auto">
         {filtered.length === 0 ? (
-          <EmptyState message="Tidak ada produk" />
+          <EmptyState message="No products" />
         ) : (
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Nama</th>
-                <th className={thClass}>Tipe</th>
-                <th className={thClass}>Kategori</th>
-                <th className={thClass}>Harga</th>
-                <th className={thClass}>Modal</th>
-                <th className={thClass}>Stok</th>
+                <th className={thClass}>Name</th>
+                <th className={thClass}>Type</th>
+                <th className={thClass}>Category</th>
+                <th className={thClass}>Price</th>
+                <th className={thClass}>Cost</th>
+                <th className={thClass}>Stock</th>
                 <th className={thClass}>Status</th>
                 <th className={thClass}></th>
               </tr>
@@ -273,13 +273,13 @@ export default function ProductsPage() {
                   <td className={`${tdClass} font-medium`}>{p.name}</td>
                   <td className={tdClass}>
                     <Badge color={p.type === "digital" ? "blue" : "gray"}>
-                      {p.type === "digital" ? "Digital" : "Fisik"}
+                      {p.type === "digital" ? "Digital" : "Physical"}
                     </Badge>
                   </td>
                   <td className={tdClass}>{p.category ?? "—"}</td>
                   <td className={`${tdClass} font-mono tabular-nums`}>
                     {p.pricing_mode === "open_amount" ? (
-                      <Badge color="green">Nominal bebas</Badge>
+                      <Badge color="green">Open Amount</Badge>
                     ) : p.pricing_mode === "preset" ? (
                       <Badge color="blue">Preset</Badge>
                     ) : (
@@ -290,19 +290,19 @@ export default function ProductsPage() {
                     {p.pricing_mode === "open_amount"
                       ? "admin/tier"
                       : p.pricing_mode === "preset"
-                        ? "per opsi"
+                        ? "per option"
                         : formatIDR(Number(p.cost))}
                   </td>
                   <td className={tdClass}>
                     {p.type === "digital"
-                      ? "Saldo"
+                      ? "Balance"
                       : p.stock_qty === null
                         ? "—"
                         : Number(p.stock_qty)}
                   </td>
                   <td className={tdClass}>
                     <Badge color={p.is_active ? "green" : "red"}>
-                      {p.is_active ? "Aktif" : "Nonaktif"}
+                      {p.is_active ? "Active" : "Inactive"}
                     </Badge>
                   </td>
                   <td className={`${tdClass} whitespace-nowrap`}>
@@ -313,7 +313,7 @@ export default function ProductsPage() {
                       variant="ghost"
                       className="!text-red-400 hover:!text-red-300"
                       onClick={() => handleDelete(p)}
-                      aria-label="Hapus"
+                      aria-label="Delete"
                     >
                       <Trash2 size={14} />
                     </Button>
@@ -325,46 +325,46 @@ export default function ProductsPage() {
         )}
       </Card>
 
-      <Modal open={modalOpen} title={form.id ? "Edit Produk" : "Tambah Produk"} onClose={() => setModalOpen(false)}>
+      <Modal open={modalOpen} title={form.id ? "Edit Product" : "Add Product"} onClose={() => setModalOpen(false)}>
         <form onSubmit={handleSubmit} className="space-y-3">
-          <Field label="Nama produk">
+          <Field label="Product name">
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Tipe">
+            <Field label="Type">
               <Select
                 value={form.type}
                 onChange={(e) => setForm({ ...form, type: e.target.value as "physical" | "digital" })}
               >
-                <option value="physical">Fisik (barang warung)</option>
-                <option value="digital">Digital (konter)</option>
+                <option value="physical">Physical (Warung goods)</option>
+                <option value="digital">Digital (Konter)</option>
               </Select>
             </Field>
-            <Field label="Kategori">
-              <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Pulsa / Makanan / ..." />
+            <Field label="Category">
+              <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Pulsa / Food / ..." />
             </Field>
           </div>
 
           {form.type === "digital" && (
             <div className="space-y-3">
-              <Field label="Model harga">
+              <Field label="Pricing mode">
                 <Select
                   value={form.pricing_mode}
                   onChange={(e) => setForm({ ...form, pricing_mode: e.target.value as PricingMode })}
                 >
-                  <option value="preset">Preset / opsi nominal baku (pulsa, token)</option>
-                  <option value="open_amount">Nominal bebas + biaya admin (top up, transfer, tarik tunai)</option>
-                  <option value="fixed">Harga tetap tunggal (voucher, dll)</option>
+                  <option value="preset">Preset / fixed options (pulsa, token)</option>
+                  <option value="open_amount">Open amount + admin fee (top up, transfer, withdraw)</option>
+                  <option value="fixed">Fixed price (voucher, etc.)</option>
                 </Select>
               </Field>
-              <Field label="Perilaku saldo dompet">
+              <Field label="Wallet balance effect">
                 <Select
                   value={form.balance_effect}
                   onChange={(e) => setForm({ ...form, balance_effect: e.target.value as BalanceEffect })}
                 >
-                  <option value="debit">Dompet membayar → saldo turun (top up, transfer, pulsa, token)</option>
-                  <option value="credit">Dompet menerima → saldo naik (tarik tunai)</option>
-                  <option value="none">Tidak menyentuh saldo dompet</option>
+                  <option value="debit">Wallet pays → balance decreases (top up, transfer, pulsa, token)</option>
+                  <option value="credit">Wallet receives → balance increases (withdraw)</option>
+                  <option value="none">Does not affect wallet balance</option>
                 </Select>
               </Field>
             </div>
@@ -373,23 +373,23 @@ export default function ProductsPage() {
           {form.type === "digital" && form.pricing_mode === "open_amount" ? (
             <div className="space-y-2 rounded-none bg-zinc-800/40 p-3">
               <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
-                Biaya admin per range nominal
+                Admin fee per amount range
               </p>
               {tiers.map((t, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <Input
-                    type="number" min="0" placeholder="Dari (Rp)"
+                    type="number" min="0" placeholder="From (Rp)"
                     value={t.min}
                     onChange={(e) => setTiers(tiers.map((row, j) => (j === i ? { ...row, min: e.target.value } : row)))}
                   />
                   <span className="text-zinc-600">—</span>
                   <Input
-                    type="number" min="0" placeholder="Sampai (kosong = ∞)"
+                    type="number" min="0" placeholder="To (empty = ∞)"
                     value={t.max}
                     onChange={(e) => setTiers(tiers.map((row, j) => (j === i ? { ...row, max: e.target.value } : row)))}
                   />
                   <Input
-                    type="number" min="0" placeholder="Admin (Rp)"
+                    type="number" min="0" placeholder="Admin fee (Rp)"
                     value={t.fee}
                     onChange={(e) => setTiers(tiers.map((row, j) => (j === i ? { ...row, fee: e.target.value } : row)))}
                   />
@@ -397,7 +397,7 @@ export default function ProductsPage() {
                     type="button"
                     onClick={() => setTiers(tiers.filter((_, j) => j !== i))}
                     className="shrink-0 p-1.5 text-zinc-500 hover:text-red-400"
-                    aria-label="Hapus tier"
+                    aria-label="Delete tier"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -409,23 +409,23 @@ export default function ProductsPage() {
                 className="!py-1 text-xs"
                 onClick={() => setTiers([...tiers, { min: "", max: "", fee: "" }])}
               >
-                <Plus size={13} /> Tambah range
+                <Plus size={13} /> Add range
               </Button>
               <p className="text-xs text-zinc-500">
-                Contoh: 0—100.000 admin 2.000; 100.001—500.000 admin 3.000; 500.001—∞ admin 5.000.
-                Biaya admin = laba. Staff tinggal mengisi nominal di POS.
+                Example: 0—100,000 fee 2,000; 100,001—500,000 fee 3,000; 500,001—∞ fee 5,000.
+                Admin fee = profit. Staff just enters the amount in POS.
               </p>
             </div>
           ) : form.type === "digital" && form.pricing_mode === "preset" ? (
             <div className="space-y-2 rounded-none bg-zinc-800/40 p-3">
               <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
-                Opsi nominal baku
+                Fixed options
               </p>
               <div className="flex gap-2 px-1 text-[10px] uppercase tracking-wider text-zinc-600">
                 <span className="w-14">Label</span>
-                <span className="flex-1">Nominal</span>
-                <span className="flex-1">Jual</span>
-                <span className="flex-1">Modal</span>
+                <span className="flex-1">Amount</span>
+                <span className="flex-1">Price</span>
+                <span className="flex-1">Cost</span>
                 <span className="w-6" />
               </div>
               {options.map((o, i) => (
@@ -450,7 +450,7 @@ export default function ProductsPage() {
                     type="button"
                     onClick={() => setOptions(options.filter((_, j) => j !== i))}
                     className="shrink-0 p-1.5 text-zinc-500 hover:text-red-400"
-                    aria-label="Hapus opsi"
+                    aria-label="Delete option"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -462,19 +462,19 @@ export default function ProductsPage() {
                 className="!py-1 text-xs"
                 onClick={() => setOptions([...options, { label: "", amount: "", price: "", cost: "0" }])}
               >
-                <Plus size={13} /> Tambah opsi
+                <Plus size={13} /> Add option
               </Button>
               <p className="text-xs text-zinc-500">
-                Nominal = angka pencocokan webhook (mis. 20000). Modal boleh 0 → diisi otomatis dari
-                data webhook; laba = jual − modal. Staff tinggal pilih opsi di POS.
+                Amount = webhook matching value (e.g. 20000). Cost can be 0 → auto-filled from
+                webhook data; profit = price − cost. Staff just picks the option in POS.
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Harga jual (Rp)">
+              <Field label="Selling price (Rp)">
                 <Input type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
               </Field>
-              <Field label="Modal (Rp)">
+              <Field label="Cost (Rp)">
                 <Input type="number" min="0" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} required />
               </Field>
             </div>
@@ -488,21 +488,21 @@ export default function ProductsPage() {
                   checked={form.trackStock}
                   onChange={(e) => setForm({ ...form, trackStock: e.target.checked })}
                 />
-                Lacak stok satuan
+                Track unit stock
               </label>
               {form.trackStock && (
-                <Field label="Jumlah stok saat ini">
+                <Field label="Current stock qty">
                   <Input type="number" min="0" value={form.stock_qty} onChange={(e) => setForm({ ...form, stock_qty: e.target.value })} />
                 </Field>
               )}
             </div>
           ) : (
-            <Field label="Potong dari saldo deposit">
+            <Field label="Deduct from deposit balance">
               <Select
                 value={form.deposit_source_id}
                 onChange={(e) => setForm({ ...form, deposit_source_id: e.target.value })}
               >
-                <option value="">(tidak potong saldo)</option>
+                <option value="">(no balance deduction)</option>
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
@@ -516,13 +516,13 @@ export default function ProductsPage() {
               checked={form.is_active}
               onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
             />
-            Produk aktif (muncul di POS staff)
+            Product active (visible in staff POS)
           </label>
 
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Batal</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Menyimpan..." : "Simpan"}</Button>
+            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
           </div>
         </form>
       </Modal>

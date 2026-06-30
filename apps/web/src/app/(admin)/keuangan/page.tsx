@@ -71,7 +71,7 @@ function todayLocal() {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ export default function KeuanganPage() {
   async function handleAddSetoran(segment: "warung" | "konter") {
     if (!branchId) return;
     const amount = Number(formAmount.replace(/\D/g, ""));
-    if (!amount || amount <= 0) { setError("Nominal harus lebih dari 0"); return; }
+    if (!amount || amount <= 0) { setError("Amount must be greater than 0"); return; }
     setFormSaving(true); setError("");
     const { data: { user } } = await supabase().auth.getUser();
     const occurredAt = new Date(formDate + "T00:00:00+07:00").toISOString();
@@ -161,7 +161,7 @@ export default function KeuanganPage() {
   async function handleAddMovement(kind: "baseline" | "injeksi") {
     if (!branchId) return;
     const amount = Number(formAmount.replace(/\D/g, ""));
-    if (!amount || amount <= 0) { setError("Nominal harus lebih dari 0"); return; }
+    if (!amount || amount <= 0) { setError("Amount must be greater than 0"); return; }
     setFormSaving(true); setError("");
     const { data: { user } } = await supabase().auth.getUser();
     const { error: e } = await supabase().from("capital_movements").insert({
@@ -191,7 +191,7 @@ export default function KeuanganPage() {
     setFormSaving(true); setError("");
     const { error: e } = await supabase().rpc("adjust_cash", {
       p_branch: branchId, p_segment: formSegment, p_kind: formKind,
-      p_amount: delta, p_mode: "add", p_note: formNote || "Penyesuaian manual",
+      p_amount: delta, p_mode: "add", p_note: formNote || "Manual adjustment",
     });
     setFormSaving(false);
     if (e) { setError(e.message); return; }
@@ -205,7 +205,7 @@ export default function KeuanganPage() {
     setFormSaving(true); setError("");
     const { error: e } = await supabase().rpc("set_opening_brankas", {
       p_branch: branchId, p_segment: formSegment,
-      p_amount: raw, p_note: formNote || "Saldo awal brankas",
+      p_amount: raw, p_note: formNote || "Opening vault balance",
     });
     setFormSaving(false);
     if (e) { setError(e.message); return; }
@@ -213,9 +213,9 @@ export default function KeuanganPage() {
   }
 
   async function handleIsiEmoney() {
-    if (!formSourceId) { setError("Pilih dompet terlebih dahulu"); return; }
+    if (!formSourceId) { setError("Please select a wallet first"); return; }
     const amount = Number(formAmount.replace(/\D/g, ""));
-    if (!amount || amount <= 0) { setError("Nominal harus lebih dari 0"); return; }
+    if (!amount || amount <= 0) { setError("Amount must be greater than 0"); return; }
     setFormSaving(true); setError("");
     const { error: e } = await supabase().rpc("fund_emoney", {
       p_source_id: formSourceId, p_amount: amount, p_note: formNote || undefined,
@@ -228,7 +228,7 @@ export default function KeuanganPage() {
   async function handleTransfer() {
     if (!branchId) return;
     const amount = Number(formAmount.replace(/\D/g, ""));
-    if (!amount || amount <= 0) { setError("Nominal harus lebih dari 0"); return; }
+    if (!amount || amount <= 0) { setError("Amount must be greater than 0"); return; }
     const fromSeg = formSegment;
     const toSeg = fromSeg === "warung" ? "konter" : "warung";
     setFormSaving(true); setError("");
@@ -256,7 +256,7 @@ export default function KeuanganPage() {
   }
 
   if (!ready || (!overview && loading)) return <Spinner />;
-  if (!branchId) return <p className="text-sm text-zinc-500">Pilih cabang terlebih dahulu.</p>;
+  if (!branchId) return <p className="text-sm text-zinc-500">Please select a branch first.</p>;
 
   // ── Derived ───────────────────────────────────────────────────────────────────
 
@@ -302,14 +302,14 @@ export default function KeuanganPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-lg font-bold">Keuangan</h1>
-          <p className="text-xs text-zinc-500">Kas brankas, dompet, setoran, laporan</p>
+          <h1 className="text-lg font-bold">Finance</h1>
+          <p className="text-xs text-zinc-500">Vault cash, wallets, withdrawals, reports</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {tab === "live" && heldSetoran.length > 0 && (
             <Button variant="secondary" onClick={handleMarkDeposited} disabled={markingDeposited} className="py-1.5 text-xs text-emerald-400">
               <CheckCheck size={13} />
-              {markingDeposited ? "Memproses..." : `Setor ke Owner (${heldSetoran.length} · ${formatIDR(totalHeld)})`}
+              {markingDeposited ? "Processing..." : `Submit to Owner (${heldSetoran.length} · ${formatIDR(totalHeld)})`}
             </Button>
           )}
           {tab === "live" && (
@@ -332,7 +332,7 @@ export default function KeuanganPage() {
                 : "text-zinc-500 hover:text-zinc-300"
             }`}
           >
-            {t === "live" ? "Saldo Live" : t === "cek" ? "Cek Dompet" : t === "laporan" ? "Laporan Bulanan" : "Rekonsiliasi"}
+            {t === "live" ? "Live Balance" : t === "cek" ? "Check Wallet" : t === "laporan" ? "Monthly Report" : "Reconciliation"}
           </button>
         ))}
       </div>
@@ -349,7 +349,7 @@ export default function KeuanganPage() {
           {pockets.length > 0 && (
             <div className="border border-zinc-800 bg-zinc-900">
               <div className="border-b border-zinc-800 px-4 py-3">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">Brankas</h2>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">Vault</h2>
               </div>
               <div className="grid gap-px bg-zinc-800 sm:grid-cols-2">
                 <PocketGroup label="Warung" pockets={warungPockets} accent="amber" />
@@ -360,33 +360,33 @@ export default function KeuanganPage() {
 
           {/* Treasury action buttons */}
           <div className="flex flex-wrap gap-1.5">
-            <span className="self-center text-[10px] uppercase tracking-widest text-zinc-600">Penyesuaian:</span>
-            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("adjust-kas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider"><Settings2 size={11} />Kas</Button>
-            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("isi-emoney"); }} disabled={formOpen || depositSources.length === 0} className="py-1.5 text-[10px] uppercase tracking-wider"><Smartphone size={11} />Isi E-Money</Button>
-            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("transfer-kas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider"><ArrowRightLeft size={11} />Transfer Brankas</Button>
+            <span className="self-center text-[10px] uppercase tracking-widest text-zinc-600">Adjustments:</span>
+            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("adjust-kas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider"><Settings2 size={11} />Cash</Button>
+            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("isi-emoney"); }} disabled={formOpen || depositSources.length === 0} className="py-1.5 text-[10px] uppercase tracking-wider"><Smartphone size={11} />Fund E-Money</Button>
+            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("transfer-kas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider"><ArrowRightLeft size={11} />Transfer Vault</Button>
             <Button variant="secondary" onClick={() => { resetForm(); setFormMode("adjust-qris"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider"><Settings2 size={11} />QRIS</Button>
-            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("opening-brankas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider text-amber-400 border-amber-900/50"><Landmark size={11} />Saldo Awal Brankas</Button>
+            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("opening-brankas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider text-amber-400 border-amber-900/50"><Landmark size={11} />Opening Vault Balance</Button>
           </div>
 
           {/* Treasury forms */}
           {formMode === "adjust-kas" && (
-            <TreasuryForm title="Penyesuaian Saldo Kas" onCancel={resetForm} onSave={handleAdjustKas} saving={formSaving}>
+            <TreasuryForm title="Cash Balance Adjustment" onCancel={resetForm} onSave={handleAdjustKas} saving={formSaving}>
               <SelectField label="Segment" value={formSegment} onChange={(v) => setFormSegment(v as "warung" | "konter")} options={[["warung", "Warung"], ["konter", "Konter"]]} />
-              <SelectField label="Tempat" value={formKind} onChange={(v) => setFormKind(v as "laci" | "brankas")} options={[["laci", "Laci"], ["brankas", "Brankas"]]} />
+              <SelectField label="Location" value={formKind} onChange={(v) => setFormKind(v as "laci" | "brankas")} options={[["laci", "Drawer"], ["brankas", "Vault"]]} />
               <SignField sign={formSign} onSign={setFormSign} />
               <AmountField value={formAmount} onChange={setFormAmount} />
               <NoteField value={formNote} onChange={setFormNote} />
             </TreasuryForm>
           )}
           {formMode === "isi-emoney" && (
-            <TreasuryForm title="Isi Saldo E-Money (dari Brankas Konter)" onCancel={resetForm} onSave={handleIsiEmoney} saving={formSaving}>
+            <TreasuryForm title="Fund E-Money (from Konter Vault)" onCancel={resetForm} onSave={handleIsiEmoney} saving={formSaving}>
               <div className="flex-1 min-w-28">
-                <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Dompet</label>
+                <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Wallet</label>
                 <select
                   value={formSourceId} onChange={(e) => setFormSourceId(e.target.value)}
                   className="w-full border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
                 >
-                  <option value="">— pilih dompet —</option>
+                  <option value="">— select wallet —</option>
                   {depositSources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
@@ -395,14 +395,14 @@ export default function KeuanganPage() {
             </TreasuryForm>
           )}
           {formMode === "transfer-kas" && (
-            <TreasuryForm title="Transfer Antar Brankas" onCancel={resetForm} onSave={handleTransfer} saving={formSaving}>
-              <SelectField label="Dari" value={formSegment} onChange={(v) => setFormSegment(v as "warung" | "konter")} options={[["konter", "Konter → Warung"], ["warung", "Warung → Konter"]]} />
+            <TreasuryForm title="Transfer Between Vaults" onCancel={resetForm} onSave={handleTransfer} saving={formSaving}>
+              <SelectField label="From" value={formSegment} onChange={(v) => setFormSegment(v as "warung" | "konter")} options={[["konter", "Konter → Warung"], ["warung", "Warung → Konter"]]} />
               <AmountField value={formAmount} onChange={setFormAmount} />
               <NoteField value={formNote} onChange={setFormNote} />
             </TreasuryForm>
           )}
           {formMode === "adjust-qris" && (
-            <TreasuryForm title="Penyesuaian QRIS" onCancel={resetForm} onSave={handleAdjustQris} saving={formSaving}>
+            <TreasuryForm title="QRIS Adjustment" onCancel={resetForm} onSave={handleAdjustQris} saving={formSaving}>
               <SelectField label="Segment" value={formSegment} onChange={(v) => setFormSegment(v as "warung" | "konter")} options={[["warung", "Warung"], ["konter", "Konter"]]} />
               <SignField sign={formSign} onSign={setFormSign} />
               <AmountField value={formAmount} onChange={setFormAmount} />
@@ -410,15 +410,15 @@ export default function KeuanganPage() {
             </TreasuryForm>
           )}
           {formMode === "opening-brankas" && (
-            <TreasuryForm title="Set Saldo Awal Brankas" onCancel={resetForm} onSave={handleSetOpeningBrankas} saving={formSaving}>
+            <TreasuryForm title="Set Opening Vault Balance" onCancel={resetForm} onSave={handleSetOpeningBrankas} saving={formSaving}>
               <SelectField label="Segment" value={formSegment} onChange={(v) => setFormSegment(v as "warung" | "konter")} options={[["warung", "Warung"], ["konter", "Konter"]]} />
               <div className="w-full">
                 <p className="text-[10px] text-amber-600">
-                  Dipakai sekali saat setup. Brankas {formSegment} sekarang:{" "}
+                  Used once during setup. Current {formSegment} vault:{" "}
                   <span className="font-mono font-semibold">
                     {formatIDR((formSegment === "warung" ? warungPockets : konterPockets).find(p => p.kind === "brankas")?.balance ?? 0)}
                   </span>
-                  {" "}→ akan di-SET ke nominal di bawah.
+                  {" "}→ will be SET to the amount below.
                 </p>
               </div>
               <AmountField value={formAmount} onChange={setFormAmount} />
@@ -432,134 +432,134 @@ export default function KeuanganPage() {
             {/* KARTU WARUNG */}
             <div className="border border-amber-900/40 bg-zinc-900">
               <div className="border-b border-amber-900/30 bg-amber-950/15 px-4 py-3">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-700">Warung — Kelontong</p>
-                <p className="text-[10px] text-zinc-600">Brankas + laci + QRIS warung</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-700">Warung — Grocery</p>
+                <p className="text-[10px] text-zinc-600">Vault + drawer + QRIS (Warung)</p>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="text-2xl font-bold tabular-nums text-amber-100">
                     {formatIDR(saldoWarungLive)}
                   </span>
-                  <span className="text-[10px] text-zinc-600">saldo live</span>
+                  <span className="text-[10px] text-zinc-600">live balance</span>
                 </div>
                 <div className="mt-2 space-y-1">
-                  <AssetRow label="Saldo Brankas" value={warungPockets.find(p => p.kind === "brankas")?.balance ?? 0} />
-                  <AssetRow label="Saldo Laci" value={warungPockets.find(p => p.kind === "laci")?.balance ?? 0} />
-                  <AssetRow label="Saldo QRIS" value={warungPockets.find(p => p.kind === "qris")?.balance ?? 0} />
+                  <AssetRow label="Vault Balance" value={warungPockets.find(p => p.kind === "brankas")?.balance ?? 0} />
+                  <AssetRow label="Drawer Balance" value={warungPockets.find(p => p.kind === "laci")?.balance ?? 0} />
+                  <AssetRow label="QRIS Balance" value={warungPockets.find(p => p.kind === "qris")?.balance ?? 0} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-px border-b border-zinc-800 bg-zinc-800">
-                <MetrikCard label="Laba Bulan Ini" value={formatIDR(labaWarungBulan)} sub={`margin ${marginPct}%`} />
-                <MetrikCard label="Sudah Ditarik" value={formatIDR(setoranWarungBulan)} sub="bulan ini" warn />
-                <MetrikCard label="Bisa Ditarik" value={formatIDR(availableWarung)} sub={availableWarung < 0 ? "over-draw!" : "tersisa"} accent={availableWarung >= 0} danger={availableWarung < 0} />
+                <MetrikCard label="This Month's Profit" value={formatIDR(labaWarungBulan)} sub={`margin ${marginPct}%`} />
+                <MetrikCard label="Withdrawn" value={formatIDR(setoranWarungBulan)} sub="this month" warn />
+                <MetrikCard label="Available" value={formatIDR(availableWarung)} sub={availableWarung < 0 ? "over-draw!" : "remaining"} accent={availableWarung >= 0} danger={availableWarung < 0} />
               </div>
               <div className="border-b border-zinc-800 px-3 py-2">
                 {formMode === "setoran-warung" ? (
-                  <SetoranForm label="Catat Penarikan Warung" amount={formAmount} note={formNote} date={formDate}
+                  <SetoranForm label="Record Warung Withdrawal" amount={formAmount} note={formNote} date={formDate}
                     onAmount={setFormAmount} onNote={setFormNote} onDate={setFormDate}
                     onSave={() => handleAddSetoran("warung")} onCancel={resetForm} saving={formSaving} />
                 ) : (
                   <Button onClick={() => { resetForm(); setFormMode("setoran-warung"); }} disabled={formOpen} className="py-1.5 text-xs">
-                    <ArrowDownCircle size={13} /> Tarik Setoran Warung
+                    <ArrowDownCircle size={13} /> Withdraw — Warung
                   </Button>
                 )}
               </div>
-              <SetoranLog list={warungSetoran} emptyLabel="Belum ada penarikan warung." />
+              <SetoranLog list={warungSetoran} emptyLabel="No withdrawals for Warung yet." />
             </div>
 
             {/* KARTU KONTER */}
             <div className="border border-emerald-900/40 bg-zinc-900">
               <div className="border-b border-emerald-900/30 bg-emerald-950/10 px-4 py-3">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-700">Konter — Digital</p>
-                <p className="text-[10px] text-zinc-600">E-money + voucher + tunai laci konter</p>
+                <p className="text-[10px] text-zinc-600">E-money + voucher + Konter drawer cash</p>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="text-2xl font-bold tabular-nums text-emerald-100">{formatIDR(saldoKonterLive)}</span>
-                  <span className="text-[10px] text-zinc-600">saldo total</span>
+                  <span className="text-[10px] text-zinc-600">total balance</span>
                 </div>
                 <div className="mt-2 space-y-1">
-                  <AssetRow label="Saldo Dompet (total)" value={overview?.aset_dompet ?? 0} />
-                  <AssetRow label="Stok Voucher" value={overview?.aset_voucher ?? 0} />
-                  <AssetRow label="Tunai Laci" value={overview?.aset_tunai ?? 0} />
+                  <AssetRow label="Wallet Balance (total)" value={overview?.aset_dompet ?? 0} />
+                  <AssetRow label="Voucher Stock" value={overview?.aset_voucher ?? 0} />
+                  <AssetRow label="Drawer Cash" value={overview?.aset_tunai ?? 0} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-px border-b border-zinc-800 bg-zinc-800">
-                <MetrikCard label="Laba Bulan Ini" value={formatIDR(labaKonterBulan)} sub="data penjualan" />
-                <MetrikCard label="Sudah Ditarik" value={formatIDR(setoranKonterBulan)} sub="bulan ini" warn />
-                <MetrikCard label="Bisa Ditarik" value={formatIDR(availableKonter)} sub={availableKonter < 0 ? "over-draw!" : "tersisa"} accent={availableKonter >= 0} danger={availableKonter < 0} />
+                <MetrikCard label="This Month's Profit" value={formatIDR(labaKonterBulan)} sub="from sales data" />
+                <MetrikCard label="Withdrawn" value={formatIDR(setoranKonterBulan)} sub="this month" warn />
+                <MetrikCard label="Available" value={formatIDR(availableKonter)} sub={availableKonter < 0 ? "over-draw!" : "remaining"} accent={availableKonter >= 0} danger={availableKonter < 0} />
               </div>
               <div className="border-b border-zinc-800 px-3 py-2">
                 {formMode === "setoran-konter" ? (
-                  <SetoranForm label="Catat Penarikan Konter" amount={formAmount} note={formNote} date={formDate}
+                  <SetoranForm label="Record Konter Withdrawal" amount={formAmount} note={formNote} date={formDate}
                     onAmount={setFormAmount} onNote={setFormNote} onDate={setFormDate}
                     onSave={() => handleAddSetoran("konter")} onCancel={resetForm} saving={formSaving} />
                 ) : (
                   <Button onClick={() => { resetForm(); setFormMode("setoran-konter"); }} disabled={formOpen} className="py-1.5 text-xs">
-                    <ArrowDownCircle size={13} /> Tarik Setoran Konter
+                    <ArrowDownCircle size={13} /> Withdraw — Konter
                   </Button>
                 )}
               </div>
-              <SetoranLog list={konterSetoran} emptyLabel="Belum ada penarikan konter." />
+              <SetoranLog list={konterSetoran} emptyLabel="No withdrawals for Konter yet." />
 
               {/* Rekonsiliasi modal */}
               <div className="border-t border-zinc-800 bg-zinc-950/40 px-3 py-3 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Rekonsiliasi Modal Konter</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Konter Capital Reconciliation</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Uang Lebih (vs modal)</p>
+                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Surplus (vs capital)</p>
                     <p className={`tabular-nums text-sm font-bold ${selisihModal >= 0 ? "text-emerald-300" : "text-red-400"}`}>
                       {selisihModal >= 0 ? "+" : ""}{formatIDR(selisihModal)}
                     </p>
-                    <p className="text-[10px] text-zinc-600">Saldo konter − modal awal</p>
+                    <p className="text-[10px] text-zinc-600">Konter balance − opening capital</p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Laba Data Penjualan</p>
+                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Profit from Sales</p>
                     <p className="tabular-nums text-sm font-bold text-emerald-300">{formatIDR(labaKonterData)}</p>
-                    <p className="text-[10px] text-zinc-600">Dari transaksi tercatat</p>
+                    <p className="text-[10px] text-zinc-600">From recorded transactions</p>
                   </div>
                 </div>
                 <div className={`flex items-center justify-between border px-2 py-1.5 ${selisihRekon === 0 ? "border-emerald-800 bg-emerald-950/20" : "border-red-900 bg-red-950/20"}`}>
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-500">Selisih aset vs modal seharusnya</span>
+                  <span className="text-[10px] uppercase tracking-wider text-zinc-500">Asset vs expected capital gap</span>
                   <span className={`tabular-nums text-xs font-bold ${selisihRekon === 0 ? "text-emerald-400" : "text-red-400"}`}>
                     {selisihRekon >= 0 ? "+" : ""}{formatIDR(selisihRekon)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[10px] text-zinc-600">Modal Awal</p>
+                    <p className="text-[10px] text-zinc-600">Opening Capital</p>
                     <p className="tabular-nums text-xs text-zinc-300">
                       {hasBaseline
-                        ? <>{formatIDR(overview!.modal_awal)}{overview?.modal_awal_date && <span className="ml-1 text-[10px] text-zinc-600">sejak {fmtDate(overview.modal_awal_date)}</span>}</>
-                        : <span className="text-amber-500">Belum diset</span>
+                        ? <>{formatIDR(overview!.modal_awal)}{overview?.modal_awal_date && <span className="ml-1 text-[10px] text-zinc-600">since {fmtDate(overview.modal_awal_date)}</span>}</>
+                        : <span className="text-amber-500">Not set</span>
                       }
                     </p>
                   </div>
                   <Button variant="secondary" onClick={() => { resetForm(); setFormMode("baseline"); }} disabled={formOpen} className="py-1 text-[10px]">
-                    {hasBaseline ? "Perbarui" : "Set Modal Awal"}
+                    {hasBaseline ? "Update" : "Set Opening Capital"}
                   </Button>
                 </div>
                 {formMode === "baseline" && (
-                  <SimpleForm label="Set Modal Awal" amount={formAmount} note={formNote}
+                  <SimpleForm label="Set Opening Capital" amount={formAmount} note={formNote}
                     onAmount={setFormAmount} onNote={setFormNote}
                     onSave={() => handleAddMovement("baseline")} onCancel={resetForm} saving={formSaving}
-                    warn="Baseline baru mengatur ulang hitungan laba dari tanggal ini." />
+                    warn="A new baseline resets profit calculation from this date." />
                 )}
                 <div className="flex items-center justify-between">
-                  <p className="text-[10px] text-zinc-600">Total Injeksi: +{formatIDR(overview?.total_injeksi ?? 0)}</p>
+                  <p className="text-[10px] text-zinc-600">Total Injected: +{formatIDR(overview?.total_injeksi ?? 0)}</p>
                   <Button variant="secondary" onClick={() => { resetForm(); setFormMode("injeksi"); }} disabled={formOpen} className="py-1 text-[10px] text-emerald-400">
-                    <PlusCircle size={10} /> Tambah Modal
+                    <PlusCircle size={10} /> Add Capital
                   </Button>
                 </div>
                 {formMode === "injeksi" && (
-                  <SimpleForm label="Tambah Modal (Injeksi)" amount={formAmount} note={formNote}
+                  <SimpleForm label="Add Capital (Injection)" amount={formAmount} note={formNote}
                     onAmount={setFormAmount} onNote={setFormNote}
                     onSave={() => handleAddMovement("injeksi")} onCancel={resetForm} saving={formSaving} />
                 )}
                 {movements.length > 0 && (
                   <div className="space-y-1 pt-1">
-                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Riwayat Modal</p>
+                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Capital History</p>
                     {movements.map(m => (
                       <div key={m.id} className="flex items-center justify-between text-[10px]">
                         <div className="flex items-center gap-1.5">
                           <span className={`border px-1 py-0.5 text-[9px] font-bold uppercase ${m.kind === "injeksi" ? "border-emerald-800 text-emerald-400" : "border-zinc-700 text-zinc-500"}`}>
-                            {m.kind === "injeksi" ? "injeksi" : m.kind === "baseline" ? "modal awal" : "adjust"}
+                            {m.kind === "injeksi" ? "injection" : m.kind === "baseline" ? "opening capital" : "adjust"}
                           </span>
                           <span className="text-zinc-600">{fmtDate(m.occurred_at)}</span>
                           {m.note && <span className="text-zinc-600">{m.note}</span>}
@@ -576,12 +576,12 @@ export default function KeuanganPage() {
           </div>
 
           {/* Panduan */}
-          <Card title="Cara Baca">
+          <Card title="How to Read">
             <div className="space-y-1.5 text-xs text-zinc-500">
-              <p><span className="text-zinc-300">Saldo Live Warung</span> — total semua kantong warung (brankas + laci + QRIS), update otomatis saat shift buka/tutup &amp; koreksi manual.</p>
-              <p><span className="text-zinc-300">Saldo Total Konter</span> — dompet digital + stok voucher + tunai laci, semuanya dari data shift &amp; transaksi.</p>
-              <p><span className="text-zinc-300">Brankas Overview</span> — kas brankas diperbarui otomatis saat shift buka/tutup &amp; setoran ke owner. Koreksi manual via tombol di atas.</p>
-              <p><span className="text-zinc-300">Setor ke Owner</span> — muncul jika ada setoran transit. Klik untuk tandai semua sudah disetor.</p>
+              <p><span className="text-zinc-300">Live Balance — Warung</span> — total of all Warung pockets (vault + drawer + QRIS), auto-updated on shift open/close &amp; manual corrections.</p>
+              <p><span className="text-zinc-300">Total Balance — Konter</span> — digital wallets + voucher stock + drawer cash, all from shift &amp; transaction data.</p>
+              <p><span className="text-zinc-300">Vault Overview</span> — vault cash is auto-updated on shift open/close &amp; owner submissions. Manual corrections via the buttons above.</p>
+              <p><span className="text-zinc-300">Submit to Owner</span> — appears when there are pending withdrawals. Click to mark all as submitted.</p>
             </div>
           </Card>
         </div>
@@ -639,8 +639,8 @@ function TreasuryForm({ title, children, onCancel, onSave, saving }: {
       <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">{title}</p>
       <div className="flex flex-wrap gap-2">{children}</div>
       <div className="flex gap-2">
-        <Button onClick={onSave} disabled={saving} className="py-1.5 text-xs">{saving ? "Menyimpan..." : "Simpan"}</Button>
-        <Button variant="secondary" onClick={onCancel} className="py-1.5 text-xs">Batal</Button>
+        <Button onClick={onSave} disabled={saving} className="py-1.5 text-xs">{saving ? "Saving..." : "Save"}</Button>
+        <Button variant="secondary" onClick={onCancel} className="py-1.5 text-xs">Cancel</Button>
       </div>
     </div>
   );
@@ -665,7 +665,7 @@ function SelectField({ label, value, onChange, options }: {
 function SignField({ sign, onSign }: { sign: "+" | "-"; onSign: (v: "+" | "-") => void }) {
   return (
     <div>
-      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Operasi</label>
+      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Operation</label>
       <div className="flex">
         {(["+", "-"] as const).map(s => (
           <button
@@ -683,7 +683,7 @@ function SignField({ sign, onSign }: { sign: "+" | "-"; onSign: (v: "+" | "-") =
 function AmountField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex-1 min-w-28">
-      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Nominal</label>
+      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Amount</label>
       <Input type="text" inputMode="numeric" placeholder="0" value={value} onChange={e => onChange(e.target.value)}
         className="py-1.5 text-right text-xs font-mono tabular-nums" />
     </div>
@@ -693,8 +693,8 @@ function AmountField({ value, onChange }: { value: string; onChange: (v: string)
 function NoteField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex-[2] min-w-36">
-      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Catatan</label>
-      <Input type="text" placeholder="opsional" value={value} onChange={e => onChange(e.target.value)} className="py-1.5 text-xs" />
+      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Note</label>
+      <Input type="text" placeholder="optional" value={value} onChange={e => onChange(e.target.value)} className="py-1.5 text-xs" />
     </div>
   );
 }
@@ -729,10 +729,10 @@ function SetoranLog({ list, emptyLabel }: { list: SetoranRow[]; emptyLabel: stri
         <div key={s.id} className="flex items-center justify-between px-3 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${s.status === "held" ? "border-amber-800 text-amber-500" : "border-zinc-700 text-zinc-600"}`}>
-              {s.status === "held" ? "transit" : "disetor"}
+              {s.status === "held" ? "transit" : "deposited"}
             </span>
             <span className="text-[10px] text-zinc-500">
-              {new Date(s.occurred_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
+              {new Date(s.occurred_at).toLocaleDateString("en-US", { day: "numeric", month: "short" })}
             </span>
             {s.note && <span className="text-[10px] text-zinc-600">{s.note}</span>}
           </div>
@@ -753,22 +753,22 @@ function SetoranForm({ label, amount, note, date, onAmount, onNote, onDate, onSa
       <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">{label}</p>
       <div className="flex flex-wrap gap-2">
         <div>
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Tanggal</label>
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Date</label>
           <Input type="date" value={date} onChange={e => onDate(e.target.value)} className="py-1.5 text-xs" />
         </div>
         <div className="flex-1 min-w-28">
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Nominal</label>
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Amount</label>
           <Input type="text" inputMode="numeric" placeholder="0" value={amount} onChange={e => onAmount(e.target.value)}
             className="py-1.5 text-right text-xs font-mono tabular-nums" />
         </div>
         <div className="flex-[2] min-w-36">
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Catatan</label>
-          <Input type="text" placeholder="opsional" value={note} onChange={e => onNote(e.target.value)} className="py-1.5 text-xs" />
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Note</label>
+          <Input type="text" placeholder="optional" value={note} onChange={e => onNote(e.target.value)} className="py-1.5 text-xs" />
         </div>
       </div>
       <div className="flex gap-2">
-        <Button onClick={onSave} disabled={saving} className="py-1.5 text-xs">{saving ? "Menyimpan..." : "Simpan"}</Button>
-        <Button variant="secondary" onClick={onCancel} className="py-1.5 text-xs">Batal</Button>
+        <Button onClick={onSave} disabled={saving} className="py-1.5 text-xs">{saving ? "Saving..." : "Save"}</Button>
+        <Button variant="secondary" onClick={onCancel} className="py-1.5 text-xs">Cancel</Button>
       </div>
     </div>
   );
@@ -785,18 +785,18 @@ function SimpleForm({ label, amount, note, onAmount, onNote, onSave, onCancel, s
       {warn && <p className="text-[10px] text-amber-500">{warn}</p>}
       <div className="flex flex-wrap gap-2">
         <div className="flex-1 min-w-28">
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Nominal</label>
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Amount</label>
           <Input type="text" inputMode="numeric" placeholder="0" value={amount} onChange={e => onAmount(e.target.value)}
             className="py-1.5 text-right text-xs font-mono tabular-nums" />
         </div>
         <div className="flex-[2] min-w-36">
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Catatan</label>
-          <Input type="text" placeholder="opsional" value={note} onChange={e => onNote(e.target.value)} className="py-1.5 text-xs" />
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Note</label>
+          <Input type="text" placeholder="optional" value={note} onChange={e => onNote(e.target.value)} className="py-1.5 text-xs" />
         </div>
       </div>
       <div className="flex gap-2">
-        <Button onClick={onSave} disabled={saving} className="py-1.5 text-xs">{saving ? "Menyimpan..." : "Simpan"}</Button>
-        <Button variant="secondary" onClick={onCancel} className="py-1.5 text-xs">Batal</Button>
+        <Button onClick={onSave} disabled={saving} className="py-1.5 text-xs">{saving ? "Saving..." : "Save"}</Button>
+        <Button variant="secondary" onClick={onCancel} className="py-1.5 text-xs">Cancel</Button>
       </div>
     </div>
   );

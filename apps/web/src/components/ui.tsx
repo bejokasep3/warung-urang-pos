@@ -128,13 +128,13 @@ export function Lightbox({ url, onClose }: { url: string | null; onClose: () => 
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={url}
-        alt="Preview foto"
+        alt="Photo preview"
         className="max-h-[90vh] max-w-full border border-zinc-700 object-contain"
       />
       <button
         onClick={onClose}
         className="absolute right-4 top-4 border border-zinc-700 bg-zinc-900 p-2 text-zinc-300 hover:bg-zinc-800"
-        aria-label="Tutup"
+        aria-label="Close"
       >
         <X size={18} />
       </button>

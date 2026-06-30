@@ -33,9 +33,8 @@ export default function LoginScreen() {
   ).current;
 
   useEffect(() => {
-    AsyncStorage.getItem(LAST_USERNAME_KEY).then((v) => {
-      if (v) setUsername(v);
-    });
+    // username sengaja tidak di-pre-fill — staff harus ketik sendiri tiap kali
+    // untuk mencegah salah login karena akun sebelumnya masih terisi
   }, []);
 
   // Animasi: dot terakhir yang baru terisi
@@ -121,7 +120,7 @@ export default function LoginScreen() {
       .eq("staff_id", auth.user.id)
       .eq("status", "active")
       .maybeSingle();
-    router.replace(shift ? "/pos" : "/attendance");
+    router.replace(shift ? "/pos" : "/pilih-warung");
   }
 
   const hasUsername = username.trim().length > 0;

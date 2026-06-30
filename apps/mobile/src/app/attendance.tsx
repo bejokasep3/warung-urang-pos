@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import {
   ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { decode } from "base64-arraybuffer";
 import { supabase } from "@/lib/supabase";
@@ -10,6 +10,7 @@ import { colors } from "@/lib/theme";
 
 export default function AttendanceScreen() {
   const router = useRouter();
+  const { branchId } = useLocalSearchParams<{ branchId: string }>();
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [photo, setPhoto] = useState<{ uri: string; base64: string } | null>(null);
@@ -45,7 +46,7 @@ export default function AttendanceScreen() {
       setError(`Gagal upload: ${uploadError.message}`);
       return;
     }
-    router.replace({ pathname: "/opening-cash", params: { photoPath: path } });
+    router.replace({ pathname: "/opening-cash", params: { photoPath: path, branchId: branchId ?? "" } });
   }
 
   async function handleLogout() {

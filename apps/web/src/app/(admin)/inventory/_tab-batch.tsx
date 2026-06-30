@@ -22,7 +22,7 @@ type Batch = {
 };
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function TabBatch({ onChanged }: { onChanged?: () => void }) {
@@ -57,11 +57,11 @@ export function TabBatch({ onChanged }: { onChanged?: () => void }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!productId) { setError("Pilih produk terlebih dahulu"); return; }
+    if (!productId) { setError("Please select a product first"); return; }
     const q = Number(qty);
     const c = Number(cost);
-    if (!q || q <= 0) { setError("Jumlah harus lebih dari 0"); return; }
-    if (cost === "" || c < 0) { setError("Modal tidak valid"); return; }
+    if (!q || q <= 0) { setError("Quantity must be greater than 0"); return; }
+    if (cost === "" || c < 0) { setError("Invalid cost"); return; }
     setSaving(true);
     setError("");
     const { error: rpcError } = await supabase().rpc("add_stock_batch", {
@@ -85,43 +85,43 @@ export function TabBatch({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div className="space-y-4">
-      <Card title="Catat Kulakan (Batch Baru)">
+      <Card title="Record Restock (New Batch)">
         {products.length === 0 ? (
-          <EmptyState message="Belum ada produk fisik. Buat produk dulu di halaman Produk." />
+          <EmptyState message="No physical products yet. Create one in the Products page." />
         ) : (
           <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Produk">
+            <Field label="Product">
               <Select value={productId} onChange={(e) => setProductId(e.target.value)} required>
-                <option value="">— pilih produk —</option>
+                <option value="">— select product —</option>
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </Select>
             </Field>
-            <Field label="Jumlah masuk">
+            <Field label="Qty received">
               <Input type="number" min="1" inputMode="numeric" placeholder="0"
                 value={qty} onChange={(e) => setQty(e.target.value)} className="text-right font-mono tabular-nums" />
             </Field>
-            <Field label="Modal / unit (Rp)">
+            <Field label="Cost / unit (Rp)">
               <Input type="number" min="0" inputMode="numeric" placeholder="0"
                 value={cost} onChange={(e) => setCost(e.target.value)} className="text-right font-mono tabular-nums" />
             </Field>
-            <Field label="Catatan (opsional)">
-              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="mis. kulakan Toko A" />
+            <Field label="Note (optional)">
+              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. restock from Store A" />
             </Field>
             <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-between gap-3">
               {error ? <p className="text-sm text-red-400">{error}</p> : <span />}
               <Button type="submit" disabled={saving}>
-                <PackagePlus size={14} /> {saving ? "Menyimpan..." : "Tambah Batch"}
+                <PackagePlus size={14} /> {saving ? "Saving..." : "Add Batch"}
               </Button>
             </div>
           </form>
         )}
       </Card>
 
-      <Card title="Batch per Produk (urut FIFO — yang lama dijual dulu)">
+      <Card title="Batches per Product (FIFO order — oldest sold first)">
         {productsWithBatches.length === 0 ? (
-          <EmptyState message="Belum ada batch kulakan. Catat batch pertama di atas." />
+          <EmptyState message="No restock batches yet. Record the first one above." />
         ) : (
           <div className="space-y-5">
             {productsWithBatches.map(({ product, list }) => {
@@ -133,19 +133,19 @@ export function TabBatch({ onChanged }: { onChanged?: () => void }) {
                   <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-zinc-800 bg-zinc-900/60 px-3 py-2">
                     <p className="text-sm font-semibold">{product.name}</p>
                     <p className="text-[10px] uppercase tracking-widest text-zinc-500">
-                      Sisa <span className="font-mono text-zinc-200">{totalRemaining}</span>
-                      {" · "}Nilai <span className="font-mono text-emerald-400">{formatIDR(nilaiStok)}</span>
+                      Remaining <span className="font-mono text-zinc-200">{totalRemaining}</span>
+                      {" · "}Value <span className="font-mono text-emerald-400">{formatIDR(nilaiStok)}</span>
                     </p>
                   </div>
                   <div className="overflow-x-auto">
                     <table className={tableClass}>
                       <thead>
                         <tr>
-                          <th className={thClass}>Tanggal</th>
-                          <th className={thClass}>Masuk</th>
-                          <th className={thClass}>Sisa</th>
-                          <th className={thClass}>Modal/unit</th>
-                          <th className={thClass}>Catatan</th>
+                          <th className={thClass}>Date</th>
+                          <th className={thClass}>In</th>
+                          <th className={thClass}>Remaining</th>
+                          <th className={thClass}>Cost/unit</th>
+                          <th className={thClass}>Note</th>
                           <th className={thClass}>Status</th>
                         </tr>
                       </thead>
@@ -162,11 +162,11 @@ export function TabBatch({ onChanged }: { onChanged?: () => void }) {
                               <td className={tdClass}>{b.note ?? "—"}</td>
                               <td className={tdClass}>
                                 {depleted ? (
-                                  <Badge color="gray">Habis</Badge>
+                                  <Badge color="gray">Depleted</Badge>
                                 ) : b.id === frontId ? (
-                                  <Badge color="green">Sedang dijual</Badge>
+                                  <Badge color="green">Active</Badge>
                                 ) : (
-                                  <Badge color="yellow">Antri</Badge>
+                                  <Badge color="yellow">Queued</Badge>
                                 )}
                               </td>
                             </tr>

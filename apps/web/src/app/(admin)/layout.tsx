@@ -13,12 +13,12 @@ import { BranchProvider, useBranch } from "@/lib/branch";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/products", label: "Produk", icon: Package },
+  { href: "/products", label: "Products", icon: Package },
   { href: "/inventory", label: "Inventory", icon: Boxes },
   { href: "/staff", label: "Staff", icon: Users },
-  { href: "/transactions", label: "Transaksi", icon: ReceiptText },
+  { href: "/transactions", label: "Transactions", icon: ReceiptText },
   { href: "/webhooks", label: "Webhook", icon: Webhook },
-  { href: "/keuangan", label: "Keuangan", icon: Wallet },
+  { href: "/keuangan", label: "Finance", icon: Wallet },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -95,7 +95,7 @@ function Shell({ displayName, children }: { displayName: string; children: React
   }
 
   const nav = isSuper
-    ? [...NAV, { href: "/branches", label: "Cabang", icon: Building2 }]
+    ? [...NAV, { href: "/branches", label: "Branches", icon: Building2 }]
     : NAV;
 
   return (
@@ -129,14 +129,14 @@ function Shell({ displayName, children }: { displayName: string; children: React
         </nav>
         <div className="border-t border-zinc-800 p-3">
           <p className="mb-2 px-3 text-xs text-zinc-500">
-            Masuk sebagai <b className="text-zinc-300">{displayName}</b>
+            Signed in as <b className="text-zinc-300">{displayName}</b>
           </p>
           <button
             onClick={handleLogout}
             className="flex w-full items-center gap-2.5 rounded-none px-3 py-2 text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
           >
             <LogOut size={16} />
-            Keluar
+            Sign out
           </button>
         </div>
       </aside>

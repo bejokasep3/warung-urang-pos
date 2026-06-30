@@ -73,14 +73,14 @@ function SegmentCard({
       : (isExact ? "bg-emerald-500/5 border-emerald-500/20" : "bg-amber-500/10 border-amber-500/20");
 
   const varLabel = isStrict
-    ? (isExact ? "✓  SESUAI" : "⚠  TIDAK SESUAI")
-    : isOmset ? "OMSET SHIFT"
-    : (isExact ? "✓  PAS" : variance > 0 ? "LEBIH" : "KURANG");
+    ? (isExact ? "✓  MATCH" : "⚠  MISMATCH")
+    : isOmset ? "SHIFT REVENUE"
+    : (isExact ? "✓  EXACT" : variance > 0 ? "SURPLUS" : "DEFICIT");
 
   const varNote = isStrict && !isExact
     ? (variance > 0
-      ? "Ada uang lebih di laci — periksa apakah ada tarik tunai/kembalian yang belum tercatat."
-      : "Ada uang kurang di laci — periksa transaksi yang mungkin terlewat.")
+      ? "Cash surplus in drawer — check for unrecorded withdrawals or change."
+      : "Cash deficit in drawer — check for missing transactions.")
     : null;
 
   const varValue = isOmset
@@ -91,16 +91,16 @@ function SegmentCard({
     <div className="border border-zinc-800 bg-zinc-950 p-4">
       <p className="mb-3 text-[10px] font-bold uppercase tracking-widest text-emerald-500">{title}</p>
       <div className="space-y-2">
-        <SummaryRow label="Kas awal" value={formatIDR(opening)} />
-        {!hideSales && <SummaryRow label="Penjualan tunai" value={formatIDR(sales)} />}
-        {expense > 0 && <SummaryRow label="Pengeluaran" value={`− ${formatIDR(expense)}`} valueClass="text-amber-400" />}
+        <SummaryRow label="Opening cash" value={formatIDR(opening)} />
+        {!hideSales && <SummaryRow label="Cash sales" value={formatIDR(sales)} />}
+        {expense > 0 && <SummaryRow label="Expenses" value={`− ${formatIDR(expense)}`} valueClass="text-amber-400" />}
         {!isActive ? (
           <>
-            <SummaryRow label="Kas seharusnya" value={formatIDR(expected)} />
-            <SummaryRow label="Kas dihitung" value={formatIDR(counted)} />
+            <SummaryRow label="Expected cash" value={formatIDR(expected)} />
+            <SummaryRow label="Counted cash" value={formatIDR(counted)} />
             {isOmset && (
               <SummaryRow
-                label="Selisih kas"
+                label="Cash variance"
                 value={`${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
                 valueClass={variance === 0 ? undefined : variance < 0 ? "text-red-400" : "text-amber-400"}
               />
@@ -117,7 +117,7 @@ function SegmentCard({
           </>
         ) : (
           <div className="border border-zinc-700 bg-zinc-900 p-2 text-center text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-            SHIFT BERJALAN
+            ACTIVE SHIFT
           </div>
         )}
       </div>
@@ -159,7 +159,7 @@ function TransactionRow({ tx }: { tx: TxRow }) {
             {itemLabel}
           </p>
           <p className="text-[10px] text-zinc-500">
-            {new Date(tx.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+            {new Date(tx.created_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
             {" · "}{tx.payment_method}
             {" · "}{tx.segment}
           </p>
@@ -178,11 +178,11 @@ function TransactionRow({ tx }: { tx: TxRow }) {
             <table className="mb-2 w-full">
               <thead>
                 <tr className="text-zinc-500">
-                  <th className="py-0.5 pr-2 text-left font-medium">Produk</th>
+                  <th className="py-0.5 pr-2 text-left font-medium">Product</th>
                   <th className="py-0.5 pr-2 text-right font-medium">Qty</th>
-                  <th className="py-0.5 pr-2 text-right font-medium">Harga jual</th>
-                  <th className="py-0.5 pr-2 text-right font-medium">Modal</th>
-                  <th className="py-0.5 text-right font-medium">Laba</th>
+                  <th className="py-0.5 pr-2 text-right font-medium">Price</th>
+                  <th className="py-0.5 pr-2 text-right font-medium">Cost</th>
+                  <th className="py-0.5 text-right font-medium">Profit</th>
                 </tr>
               </thead>
               <tbody>
@@ -205,13 +205,13 @@ function TransactionRow({ tx }: { tx: TxRow }) {
           )}
           <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-zinc-500">
             {tx.deposit_sources?.name && (
-              <span>Sumber: <span className="text-zinc-300">{tx.deposit_sources.name}</span></span>
+              <span>Source: <span className="text-zinc-300">{tx.deposit_sources.name}</span></span>
             )}
             {tx.customer_ref && (
               <span>Ref: <span className="text-zinc-300">{tx.customer_ref}</span></span>
             )}
             {tx.note && (
-              <span>Catatan: <span className="text-zinc-300">{tx.note}</span></span>
+              <span>Note: <span className="text-zinc-300">{tx.note}</span></span>
             )}
           </div>
         </div>
@@ -263,7 +263,7 @@ export function ShiftDetailModal({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-semibold text-zinc-100">{staffName}</p>
-                <Badge color={isActive ? "green" : "gray"}>{isActive ? "AKTIF" : "SELESAI"}</Badge>
+                <Badge color={isActive ? "green" : "gray"}>{isActive ? "ACTIVE" : "ENDED"}</Badge>
                 {!isActive && (
                   <button
                     onClick={onEdit}
@@ -274,16 +274,16 @@ export function ShiftDetailModal({
                 )}
               </div>
               <p className="mt-0.5 text-xs text-zinc-500">
-                {new Date(shift.started_at).toLocaleDateString("id-ID", {
+                {new Date(shift.started_at).toLocaleDateString("en-US", {
                   weekday: "long", day: "2-digit", month: "long", year: "numeric",
                 })}
                 {" · "}
-                {new Date(shift.started_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                {new Date(shift.started_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                 {" — "}
                 {shift.ended_at
-                  ? new Date(shift.ended_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
-                  : "sekarang"}
-                {" · "}{durasiH}j {durasiM}m
+                  ? new Date(shift.ended_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
+                  : "now"}
+                {" · "}{durasiH}h {durasiM}m
               </p>
             </div>
             <button
@@ -300,28 +300,28 @@ export function ShiftDetailModal({
             <div className="flex gap-3">
               <div className="shrink-0">
                 {photoUrl ? (
-                  <button onClick={() => setLightboxUrl(photoUrl)} title="Lihat foto absen">
+                  <button onClick={() => setLightboxUrl(photoUrl)} title="View attendance photo">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photoUrl} alt="Absen" className="h-20 w-20 cursor-zoom-in border border-zinc-700 object-cover" />
+                    <img src={photoUrl} alt="Attendance" className="h-20 w-20 cursor-zoom-in border border-zinc-700 object-cover" />
                   </button>
                 ) : (
                   <div className="flex h-20 w-20 items-center justify-center border border-zinc-800 bg-zinc-800 px-1 text-center text-[10px] leading-tight text-zinc-600">
-                    No foto
+                    No photo
                   </div>
                 )}
               </div>
               <div className="grid min-w-0 flex-1 grid-cols-3 gap-2">
                 <div className="border border-zinc-800 bg-zinc-950 p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Transaksi</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Transactions</p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-zinc-100">{confirmedTxs.length}</p>
                 </div>
                 <div className="border border-zinc-800 bg-zinc-950 p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Total Penjualan</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Total Sales</p>
                   <p className="mt-1 font-mono text-base font-bold tabular-nums text-zinc-100">{formatIDR(totalSales)}</p>
                 </div>
                 <div className="border border-zinc-800 bg-zinc-950 p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Durasi</p>
-                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-zinc-100">{durasiH}j {durasiM}m</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Duration</p>
+                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-zinc-100">{durasiH}h {durasiM}m</p>
                 </div>
               </div>
             </div>
@@ -334,7 +334,7 @@ export function ShiftDetailModal({
               <>
                 {/* Report Tutup Shift */}
                 <div>
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">Report Tutup Shift</p>
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">End-of-Shift Report</p>
                   <div className="grid grid-cols-2 gap-2">
                     <SegmentCard
                       title="Konter (digital)"
@@ -366,7 +366,7 @@ export function ShiftDetailModal({
                 {(details?.walletCounts.length ?? 0) > 0 && (
                   <div>
                     <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                      Cek Saldo Dompet ({details!.walletCounts.length})
+                      Wallet Balance Check ({details!.walletCounts.length})
                     </p>
                     <div className="divide-y divide-zinc-800 border border-zinc-800">
                       {details!.walletCounts.map((w) => {
@@ -377,11 +377,11 @@ export function ShiftDetailModal({
                             <div>
                               <p className="text-xs font-medium text-zinc-300">{w.deposit_sources?.name ?? "—"}</p>
                               <p className="text-[10px] text-zinc-500">
-                                POS {formatIDR(Number(w.expected_balance))} · nyata {formatIDR(Number(w.counted_balance))}
+                                POS {formatIDR(Number(w.expected_balance))} · actual {formatIDR(Number(w.counted_balance))}
                               </p>
                             </div>
                             <span className={`font-mono text-sm font-semibold tabular-nums ${exact ? "text-emerald-400" : "text-red-400"}`}>
-                              {exact ? "✓ COCOK" : `${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
+                              {exact ? "✓ MATCH" : `${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
                             </span>
                           </div>
                         );
@@ -393,10 +393,10 @@ export function ShiftDetailModal({
                 {/* Transaksi */}
                 <div>
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                    Transaksi ({txs.length})
+                    Transactions ({txs.length})
                   </p>
                   {txs.length === 0 ? (
-                    <p className="py-4 text-center text-xs italic text-zinc-600">Tidak ada transaksi</p>
+                    <p className="py-4 text-center text-xs italic text-zinc-600">No transactions</p>
                   ) : (
                     <div className="border border-zinc-800">
                       {txs.map((t) => <TransactionRow key={t.id} tx={t} />)}
@@ -407,10 +407,10 @@ export function ShiftDetailModal({
                 {/* Mutasi Saldo Dompet */}
                 <div>
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-                    Mutasi Saldo Dompet ({details?.mutations.length ?? 0})
+                    Wallet Mutations ({details?.mutations.length ?? 0})
                   </p>
                   {(details?.mutations.length ?? 0) === 0 ? (
-                    <p className="py-4 text-center text-xs italic text-zinc-600">Tidak ada mutasi saldo</p>
+                    <p className="py-4 text-center text-xs italic text-zinc-600">No wallet mutations</p>
                   ) : (
                     <div className="divide-y divide-zinc-800 border border-zinc-800">
                       {details!.mutations.map((m) => (
@@ -418,7 +418,7 @@ export function ShiftDetailModal({
                           <div>
                             <p className="text-xs font-medium text-zinc-300">{m.deposit_sources?.name}</p>
                             <p className="text-[10px] text-zinc-500">
-                              {new Date(m.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                              {new Date(m.created_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                               {m.note ? ` · ${m.note}` : ""}
                             </p>
                           </div>

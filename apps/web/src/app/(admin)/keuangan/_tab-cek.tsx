@@ -54,9 +54,9 @@ export function TabCek() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-200">Cek Dompet</h2>
+          <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-200">Check Wallet</h2>
           <p className="text-[10px] text-zinc-500">
-            Bandingkan saldo di aplikasi dompet dengan catatan POS.
+            Compare the balance in your wallet app against the POS records.
           </p>
         </div>
         <Button variant="secondary" onClick={load} disabled={refreshing} className="py-1.5 text-xs">
@@ -66,7 +66,7 @@ export function TabCek() {
 
       {sources.length === 0 ? (
         <div className="border border-zinc-800 py-8 text-center text-sm text-zinc-500">
-          Tidak ada dompet aktif di cabang ini.
+          No active wallets for this branch.
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -85,25 +85,25 @@ export function TabCek() {
                   <p className="text-xs font-bold uppercase tracking-widest text-zinc-200">{src.name}</p>
                   {hasSaved && variance !== null && (
                     isZero
-                      ? <Badge color="green"><CheckCircle2 size={10} className="mr-1" />Cocok</Badge>
-                      : <Badge color="red"><AlertTriangle size={10} className="mr-1" />Selisih</Badge>
+                      ? <Badge color="green"><CheckCircle2 size={10} className="mr-1" />Match</Badge>
+                      : <Badge color="red"><AlertTriangle size={10} className="mr-1" />Variance</Badge>
                   )}
                 </div>
 
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Saldo di POS</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">POS Balance</p>
                   <p className="mt-0.5 font-mono text-xl font-bold tabular-nums text-zinc-100">{formatIDR(posBalance)}</p>
                   {check?.savedAt && (
                     <p className="mt-0.5 text-[10px] text-zinc-600">
-                      Dicek {check.savedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                      Checked at {check.savedAt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Saldo aktual (di aplikasi)</p>
+                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Actual balance (in app)</p>
                   <Input
-                    type="number" min="0" step="1" placeholder="Masukkan saldo…"
+                    type="number" min="0" step="1" placeholder="Enter balance…"
                     value={rawInput}
                     onChange={(e) => setActual(src.id, e.target.value)}
                     className="font-mono tabular-nums"
@@ -112,16 +112,16 @@ export function TabCek() {
 
                 {variance !== null && !isNaN(variance) && (
                   <div className={`border p-3 ${isZero ? "border-emerald-500/30 bg-emerald-500/5" : "border-red-500/30 bg-red-500/5"}`}>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Selisih (aktual − POS)</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Variance (actual − POS)</p>
                     <p className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${isZero ? "text-emerald-400" : "text-red-400"}`}>
                       {variance > 0 ? "+" : ""}{formatIDR(variance)}
                     </p>
                     <p className="mt-1 text-[11px] text-zinc-500">
                       {isZero
-                        ? "Saldo cocok — tidak ada transaksi terlewat."
+                        ? "Balances match — no missing transactions."
                         : variance > 0
-                          ? "Aktual LEBIH TINGGI — ada pemasukan yang belum tercatat di POS."
-                          : "Aktual LEBIH RENDAH — ada pengeluaran yang belum tercatat di POS."}
+                          ? "Actual is HIGHER — there is income not yet recorded in POS."
+                          : "Actual is LOWER — there is an expense not yet recorded in POS."}
                     </p>
                   </div>
                 )}
@@ -131,7 +131,7 @@ export function TabCek() {
                   onClick={() => saveCheck(src.id)}
                   disabled={actualNum === null || isNaN(actualNum!)}
                 >
-                  Simpan Hasil Cek
+                  Save Check Result
                 </Button>
               </div>
             );
@@ -143,19 +143,19 @@ export function TabCek() {
         <SummaryCard sources={sources} checks={checks} />
       )}
 
-      <Card title="Panduan">
+      <Card title="Guide">
         <div className="grid gap-2 sm:grid-cols-3">
           <div className="border border-zinc-800 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Selisih = 0</p>
-            <p className="mt-1 text-xs text-zinc-500">Semua transaksi sudah tercatat dengan benar.</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Variance = 0</p>
+            <p className="mt-1 text-xs text-zinc-500">All transactions are correctly recorded.</p>
           </div>
           <div className="border border-zinc-800 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-red-400">Selisih &gt; 0</p>
-            <p className="mt-1 text-xs text-zinc-500">Aktual lebih tinggi — ada pemasukan yang belum tercatat (mis. top-up, tarik tunai).</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-red-400">Variance &gt; 0</p>
+            <p className="mt-1 text-xs text-zinc-500">Actual is higher — there is income not yet recorded (e.g. top-up, cash withdrawal).</p>
           </div>
           <div className="border border-zinc-800 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-red-400">Selisih &lt; 0</p>
-            <p className="mt-1 text-xs text-zinc-500">Aktual lebih rendah — ada pengeluaran yang belum tercatat.</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-red-400">Variance &lt; 0</p>
+            <p className="mt-1 text-xs text-zinc-500">Actual is lower — there is an expense not yet recorded.</p>
           </div>
         </div>
       </Card>
@@ -180,15 +180,15 @@ function SummaryCard({ sources, checks }: { sources: DepositSource[]; checks: Re
   const anyVariance = rows.some((r) => r.variance !== 0);
 
   return (
-    <Card title="Ringkasan Cek Hari Ini">
+    <Card title="Today's Check Summary">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-widest text-zinc-500">
-              <th className="pb-2 text-left font-semibold">Dompet</th>
-              <th className="pb-2 text-right font-semibold">Saldo POS</th>
-              <th className="pb-2 text-right font-semibold">Saldo Aktual</th>
-              <th className="pb-2 text-right font-semibold">Selisih</th>
+              <th className="pb-2 text-left font-semibold">Wallet</th>
+              <th className="pb-2 text-right font-semibold">POS Balance</th>
+              <th className="pb-2 text-right font-semibold">Actual Balance</th>
+              <th className="pb-2 text-right font-semibold">Variance</th>
               <th className="pb-2 text-right font-semibold">Status</th>
             </tr>
           </thead>
@@ -202,7 +202,7 @@ function SummaryCard({ sources, checks }: { sources: DepositSource[]; checks: Re
                   {r.variance > 0 ? "+" : ""}{formatIDR(r.variance)}
                 </td>
                 <td className="py-2 text-right">
-                  {r.variance === 0 ? <Badge color="green">Cocok</Badge> : <Badge color="red">Selisih</Badge>}
+                  {r.variance === 0 ? <Badge color="green">Match</Badge> : <Badge color="red">Variance</Badge>}
                 </td>
               </tr>
             ))}
@@ -211,7 +211,7 @@ function SummaryCard({ sources, checks }: { sources: DepositSource[]; checks: Re
       </div>
       {anyVariance && (
         <p className="mt-3 text-xs text-amber-400">
-          Ada selisih pada satu atau lebih dompet. Periksa riwayat transaksi atau konfirmasi dengan staff.
+          There is a variance in one or more wallets. Check the transaction history or confirm with staff.
         </p>
       )}
     </Card>

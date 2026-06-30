@@ -38,7 +38,7 @@ export default function BranchesPage() {
     e.preventDefault();
     setSaving(true); setError("");
     const code = form.code.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
-    if (!code) { setError("Kode wajib (huruf kecil/angka/underscore)"); setSaving(false); return; }
+    if (!code) { setError("Code is required (lowercase letters/numbers/underscore)"); setSaving(false); return; }
     const payload = { name: form.name.trim(), code, is_active: form.is_active };
     const sb = supabase();
     const { error: dbError } = form.id
@@ -46,7 +46,7 @@ export default function BranchesPage() {
       : await sb.from("branches").insert(payload);
     setSaving(false);
     if (dbError) {
-      setError(/duplicate|unique/i.test(dbError.message) ? "Kode cabang sudah dipakai" : dbError.message);
+      setError(/duplicate|unique/i.test(dbError.message) ? "Branch code is already in use" : dbError.message);
       return;
     }
     setOpen(false);
@@ -59,16 +59,16 @@ export default function BranchesPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-bold">Cabang</h1>
-        <Button onClick={openCreate}><Plus size={15} /> Tambah</Button>
+        <h1 className="text-lg font-bold">Branches</h1>
+        <Button onClick={openCreate}><Plus size={15} /> Add</Button>
       </div>
 
       <Card className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Nama</th>
-              <th className={thClass}>Kode (webhook)</th>
+              <th className={thClass}>Name</th>
+              <th className={thClass}>Code (webhook)</th>
               <th className={thClass}>Status</th>
               <th className={thClass}></th>
             </tr>
@@ -79,7 +79,7 @@ export default function BranchesPage() {
                 <td className={`${tdClass} font-medium`}>{b.name}</td>
                 <td className={`${tdClass} font-mono`}>{b.code}</td>
                 <td className={tdClass}>
-                  <Badge color={b.is_active ? "green" : "red"}>{b.is_active ? "Aktif" : "Nonaktif"}</Badge>
+                  <Badge color={b.is_active ? "green" : "red"}>{b.is_active ? "Active" : "Inactive"}</Badge>
                 </td>
                 <td className={tdClass}>
                   <Button variant="ghost" onClick={() => openEdit(b)} aria-label="Edit"><Pencil size={14} /></Button>
@@ -90,25 +90,25 @@ export default function BranchesPage() {
         </table>
       </Card>
 
-      <Modal open={open} title={form.id ? "Edit Cabang" : "Tambah Cabang"} onClose={() => setOpen(false)}>
+      <Modal open={open} title={form.id ? "Edit Branch" : "Add Branch"} onClose={() => setOpen(false)}>
         <form onSubmit={handleSubmit} className="space-y-3">
-          <Field label="Nama cabang">
+          <Field label="Branch name">
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           </Field>
-          <Field label="Kode cabang (untuk webhook — huruf kecil/angka)">
+          <Field label="Branch code (for webhook — lowercase letters/numbers)">
             <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="cabang2" required />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
-            Cabang aktif
+            Branch active
           </label>
           <p className="text-xs text-zinc-500">
-            Setelah buat cabang, atur secret webhook-nya di menu <strong>Webhook</strong>, lalu atur produk & dompet: pilih cabang ini di pemilih atas, tambah di menu Produk & Inventory.
+            After creating the branch, set its webhook secret in the <strong>Webhook</strong> menu, then set up products & wallets: select this branch in the picker above, add them in the Products & Inventory menu.
           </p>
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Batal</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Menyimpan..." : "Simpan"}</Button>
+            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
           </div>
         </form>
       </Modal>

@@ -7,11 +7,12 @@ import { formatIDR } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
 import { useBranch } from "@/lib/branch";
 import { Button, Input, Spinner, EmptyState } from "@/components/ui";
-import { parseDanaPdf, classifyDana, type DanaKind } from "@/lib/dana-parser";
+import { parseDanaPdf, classifyDana, type DanaKind, type ParsedLine } from "@/lib/dana-parser";
+import { parseGopayPdf } from "@/lib/gopay-parser";
 
 const MONTHS = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
 ];
 
 const KINDS: { value: DanaKind; label: string }[] = [
@@ -21,7 +22,7 @@ const KINDS: { value: DanaKind; label: string }[] = [
   { value: "qris", label: "QRIS" },
   { value: "topup", label: "Top-up Saldo" },
   { value: "refund", label: "Refund" },
-  { value: "lainnya", label: "Lainnya" },
+  { value: "lainnya", label: "Other" },
 ];
 
 type DepositSource = { id: string; name: string; balance: number };
@@ -61,13 +62,13 @@ function jktDay(iso: string): string {
   return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 }
 function fmtDayLabel(day: string): string {
-  return new Date(`${day}T00:00:00+07:00`).toLocaleDateString("id-ID", {
+  return new Date(`${day}T00:00:00+07:00`).toLocaleDateString("en-US", {
     weekday: "short", day: "2-digit", month: "short",
   });
 }
 function fmtTime(iso: string | null): string {
   if (!iso) return "--:--";
-  return new Date(iso).toLocaleTimeString("id-ID", {
+  return new Date(iso).toLocaleTimeString("en-US", {
     hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
   });
 }
@@ -259,13 +260,13 @@ export function TabRekonsiliasi() {
 
   useEffect(() => { load(); }, [load]);
 
-  // Import PDF DANA.
-  async function handlePdf(file: File) {
+  // Import PDF mutasi (DANA / GoPay) — parser dipilih lewat argumen.
+  async function handlePdf(file: File, parse: (buf: ArrayBuffer) => Promise<ParsedLine[]>) {
     setError(""); setParsing(true);
     try {
       const buf = await file.arrayBuffer();
-      const parsed = await parseDanaPdf(buf);
-      if (parsed.length === 0) { setError("Tidak ada transaksi terbaca dari PDF ini."); return; }
+      const parsed = await parse(buf);
+      if (parsed.length === 0) { setError("No transactions found in this PDF."); return; }
       const newLines: Line[] = parsed.map((p) => ({
         key: newKey(),
         occurred_at: p.occurred_at,
@@ -279,7 +280,7 @@ export function TabRekonsiliasi() {
       // Pertahankan baris yang sudah ditandai abaikan; ganti sisanya dengan hasil parse.
       setLines((prev) => [...prev.filter((l) => l.ignored), ...newLines]);
     } catch (e) {
-      setError("Gagal membaca PDF: " + (e as Error).message);
+      setError("Failed to read PDF: " + (e as Error).message);
     } finally {
       setParsing(false);
     }
@@ -334,7 +335,7 @@ export function TabRekonsiliasi() {
       p_source_id: sourceId,
       p_amount: line.amount,
       p_occurred_at: line.occurred_at,
-      p_note: `Koreksi rekon: ${label}${line.description ? ` — ${line.description}` : ""}`,
+      p_note: `Recon correction: ${label}${line.description ? ` — ${line.description}` : ""}`,
     });
     setApplyingKey(null);
     if (e) { setError(e.message); return; }
@@ -370,6 +371,7 @@ export function TabRekonsiliasi() {
   }
 
   // ── Derived ──
+  const srcName = useMemo(() => sources.find((s) => s.id === sourceId)?.name ?? "Wallet", [sources, sourceId]);
   const { computed, posOnly } = useMemo(() => matchPerDay(lines, muts), [lines, muts]);
 
   // Kelompokkan per hari (statement lines + mutasi hanya-POS).
@@ -398,33 +400,33 @@ export function TabRekonsiliasi() {
     const src = sources.find((s) => s.id === sourceId);
     const wb = XLSX.utils.book_new();
     const summary = [
-      ["Rekonsiliasi Dompet", `${src?.name ?? ""} — ${MONTHS[month - 1]} ${year}`],
+      ["Wallet Reconciliation", `${src?.name ?? ""} — ${MONTHS[month - 1]} ${year}`],
       [],
-      ["", "DANA (statement)", "POS (app)"],
-      ["Total masuk", stmtIn, posIn],
-      ["Total keluar", stmtOut, posOut],
-      ["Mutasi bersih", stmtNet, posNet],
+      ["", `${srcName} (statement)`, "POS (app)"],
+      ["Total in", stmtIn, posIn],
+      ["Total out", stmtOut, posOut],
+      ["Net mutations", stmtNet, posNet],
       [],
-      ["Selisih bersih (DANA − POS)", netDiff],
-      ["Baris belum cocok (hanya DANA)", unmatchedCount],
-      ["Mutasi hanya di POS", posOnly.length],
+      [`Net variance (${srcName} − POS)`, netDiff],
+      [`Unmatched rows (${srcName} only)`, unmatchedCount],
+      ["POS-only mutations", posOnly.length],
     ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "Ringkasan");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "Summary");
 
-    const lineRows = [["Tanggal", "Jam", "Jenis", "Keterangan", "Nominal", "Status"]];
+    const lineRows = [["Date", "Time", "Type", "Description", "Amount", "Status"]];
     for (const l of computed) {
       lineRows.push([
         l.occurred_at ? jktDay(l.occurred_at) : "", fmtTime(l.occurred_at),
         l.kind, l.description, String(l.amount), l.match_status,
       ]);
     }
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lineRows), "Transaksi DANA");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lineRows), `Transaksi ${srcName}`.slice(0, 31));
 
     XLSX.writeFile(wb, `rekonsiliasi-${src?.name ?? "dompet"}-${year}-${String(month).padStart(2, "0")}.xlsx`);
   }
 
   if (!ready) return <Spinner />;
-  if (!branchId) return <EmptyState message="Pilih cabang terlebih dahulu." />;
+  if (!branchId) return <EmptyState message="Please select a branch first." />;
 
   const hasData = computed.length > 0 || posOnly.length > 0;
 
@@ -432,7 +434,7 @@ export function TabRekonsiliasi() {
     <div className="space-y-4">
       {/* Kontrol */}
       <div className="flex flex-wrap items-center gap-2 border border-zinc-800 bg-zinc-900 px-3 py-2">
-        <span className="text-[10px] uppercase tracking-widest text-zinc-500">Rekonsiliasi</span>
+        <span className="text-[10px] uppercase tracking-widest text-zinc-500">Reconciliation</span>
         <select
           value={sourceId} onChange={(e) => setSourceId(e.target.value)}
           className="border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
@@ -451,7 +453,7 @@ export function TabRekonsiliasi() {
             <FileDown size={13} /> Export XLS
           </Button>
           <Button onClick={handleSave} disabled={saving || computed.length === 0} className="py-1.5 text-xs">
-            <Save size={13} /> {saving ? "Menyimpan…" : savedAt ? "Tersimpan" : "Simpan"}
+            <Save size={13} /> {saving ? "Saving…" : savedAt ? "Saved" : "Save"}
           </Button>
         </div>
       </div>
@@ -462,12 +464,17 @@ export function TabRekonsiliasi() {
       {/* Import */}
       <div className="border border-zinc-800 bg-zinc-900 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Impor Mutasi</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Import Mutations</p>
           <div className="flex gap-2">
             <label className="flex cursor-pointer items-center gap-1 border border-emerald-800 bg-emerald-950/20 px-2 py-1 text-[10px] uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/40">
-              <FileText size={11} /> {parsing ? "Membaca…" : "PDF DANA"}
+              <FileText size={11} /> {parsing ? "Reading…" : "PDF DANA"}
               <input type="file" accept="application/pdf,.pdf" className="hidden" disabled={parsing}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdf(f); e.target.value = ""; }} />
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdf(f, parseDanaPdf); e.target.value = ""; }} />
+            </label>
+            <label className="flex cursor-pointer items-center gap-1 border border-sky-800 bg-sky-950/20 px-2 py-1 text-[10px] uppercase tracking-wider text-sky-300 hover:bg-sky-950/40">
+              <FileText size={11} /> {parsing ? "Reading…" : "PDF GoPay"}
+              <input type="file" accept="application/pdf,.pdf" className="hidden" disabled={parsing}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdf(f, parseGopayPdf); e.target.value = ""; }} />
             </label>
             <label className="flex cursor-pointer items-center gap-1 border border-zinc-700 px-2 py-1 text-[10px] uppercase tracking-wider text-zinc-300 hover:bg-zinc-800">
               <Upload size={11} /> CSV / Excel
@@ -477,8 +484,8 @@ export function TabRekonsiliasi() {
           </div>
         </div>
         <p className="text-[10px] text-zinc-600">
-          Upload PDF <span className="text-zinc-400">Riwayat Aktivitas DANA</span> — transaksi terbaca otomatis & bisa diedit.
-          Atau tempel manual: <span className="text-zinc-400">tanggal ; nominal ; keterangan</span>, nominal <span className="text-red-400">negatif</span> = uang keluar.
+          Upload a <span className="text-zinc-400">DANA Activity History PDF</span> or <span className="text-zinc-400">GoPay E-statement</span> — transactions are parsed automatically and can be edited.
+          Or paste manually: <span className="text-zinc-400">date ; amount ; description</span>, <span className="text-red-400">negative</span> amount = money out.
         </p>
         <textarea
           value={raw} onChange={(e) => setRaw(e.target.value)} rows={3}
@@ -486,14 +493,14 @@ export function TabRekonsiliasi() {
           className="w-full border border-zinc-700 bg-zinc-950 px-2 py-1.5 font-mono text-[11px] text-zinc-100 focus:border-emerald-500 focus:outline-none"
         />
         <div className="flex flex-wrap items-end gap-2">
-          <LabeledInput label="Saldo Awal (opsional)" value={opening} onChange={setOpening} />
-          <LabeledInput label="Saldo Akhir (opsional)" value={closing} onChange={setClosing} />
+          <LabeledInput label="Opening Balance (optional)" value={opening} onChange={setOpening} />
+          <LabeledInput label="Closing Balance (optional)" value={closing} onChange={setClosing} />
           <div className="flex-1 min-w-40">
-            <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Catatan</label>
-            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="opsional" className="py-1.5 text-xs" />
+            <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Note</label>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="optional" className="py-1.5 text-xs" />
           </div>
           <Button variant="secondary" onClick={handleParsePaste} disabled={!raw.trim()} className="py-1.5 text-xs">
-            <Plus size={13} /> Tambah dari Teks
+            <Plus size={13} /> Add from Text
           </Button>
         </div>
       </div>
@@ -501,10 +508,10 @@ export function TabRekonsiliasi() {
       {/* Ringkasan */}
       {hasData && (
         <div className="grid grid-cols-2 gap-px border border-zinc-800 bg-zinc-800 sm:grid-cols-4">
-          <Kpi label="Mutasi bersih DANA" value={formatIDR(stmtNet)} />
-          <Kpi label="Mutasi bersih POS" value={formatIDR(posNet)} />
-          <Kpi label="Selisih bersih" value={`${netDiff > 0 ? "+" : ""}${formatIDR(netDiff)}`} danger={netDiff !== 0} accent={netDiff === 0} />
-          <Kpi label="Belum cocok" value={`${unmatchedCount} DANA · ${posOnly.length} POS`} danger={unmatchedCount + posOnly.length > 0} accent={unmatchedCount + posOnly.length === 0} />
+          <Kpi label={`Net mutations ${srcName}`} value={formatIDR(stmtNet)} />
+          <Kpi label="Net mutations POS" value={formatIDR(posNet)} />
+          <Kpi label="Net variance" value={`${netDiff > 0 ? "+" : ""}${formatIDR(netDiff)}`} danger={netDiff !== 0} accent={netDiff === 0} />
+          <Kpi label="Unmatched" value={`${unmatchedCount} ${srcName} · ${posOnly.length} POS`} danger={unmatchedCount + posOnly.length > 0} accent={unmatchedCount + posOnly.length === 0} />
         </div>
       )}
 
@@ -525,20 +532,20 @@ export function TabRekonsiliasi() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/40 px-3 py-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                      {d.day === "tanpa-tanggal" ? "Tanpa tanggal" : fmtDayLabel(d.day)}
+                      {d.day === "tanpa-tanggal" ? "No date" : fmtDayLabel(d.day)}
                     </span>
-                    <span className="text-[10px] text-zinc-600">{d.lines.length} baris</span>
+                    <span className="text-[10px] text-zinc-600">{d.lines.length} rows</span>
                   </div>
                   <div className="flex items-center gap-3 text-[10px]">
-                    <span className="text-zinc-500">DANA: <span className="font-mono tabular-nums text-zinc-300">{formatIDR(dStmtNet)}</span></span>
+                    <span className="text-zinc-500">{srcName}: <span className="font-mono tabular-nums text-zinc-300">{formatIDR(dStmtNet)}</span></span>
                     <span className="text-zinc-500">POS: <span className="font-mono tabular-nums text-zinc-300">{formatIDR(dPosNet)}</span></span>
                     <span className={`border px-1.5 py-0.5 font-mono font-bold tabular-nums ${dDiff === 0 ? "border-emerald-800 text-emerald-400" : "border-red-900 text-red-400"}`}>
-                      {dDiff === 0 ? "SESUAI" : `${dDiff > 0 ? "+" : ""}${formatIDR(dDiff)}`}
+                      {dDiff === 0 ? "MATCH" : `${dDiff > 0 ? "+" : ""}${formatIDR(dDiff)}`}
                     </span>
                     {d.day !== "tanpa-tanggal" && (
-                      <button onClick={() => addLineForDay(d.day)} title="Tambah baris manual"
+                      <button onClick={() => addLineForDay(d.day)} title="Add row manually"
                         className="flex items-center gap-0.5 border border-zinc-700 px-1.5 py-0.5 uppercase tracking-wider text-zinc-400 hover:bg-zinc-800">
-                        <Plus size={10} /> baris
+                        <Plus size={10} /> row
                       </button>
                     )}
                   </div>
@@ -561,7 +568,7 @@ export function TabRekonsiliasi() {
                     <div key={m.id} className="flex items-center justify-between gap-2 bg-amber-950/10 px-3 py-2">
                       <div className="min-w-0">
                         <p className="truncate text-xs text-amber-200/80">{m.note || m.type}</p>
-                        <p className="text-[10px] text-amber-700/80">Hanya di POS · {fmtTime(m.created_at)} · cek kemungkinan salah/dobel catat</p>
+                        <p className="text-[10px] text-amber-700/80">POS only · {fmtTime(m.created_at)} · check for possible double-entries</p>
                       </div>
                       <span className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${m.amount < 0 ? "text-red-400" : "text-emerald-400"}`}>
                         {m.amount > 0 ? "+" : ""}{formatIDR(m.amount)}
@@ -576,7 +583,7 @@ export function TabRekonsiliasi() {
       )}
 
       {!hasData && !loading && (
-        <EmptyState message="Belum ada data. Upload PDF DANA atau tempel mutasi untuk mulai." />
+        <EmptyState message="No data yet. Upload a DANA/GoPay PDF or paste mutations to get started." />
       )}
     </div>
   );
@@ -609,7 +616,7 @@ function LineRow({ line, onPatch, onRemove, onToggleIgnore, onApply, applying }:
       <input
         value={line.description}
         onChange={(e) => onPatch({ description: e.target.value })}
-        placeholder="keterangan"
+        placeholder="description"
         className="min-w-0 flex-1 border border-transparent bg-transparent px-1 py-1 text-xs text-zinc-300 focus:border-zinc-700 focus:bg-zinc-950 focus:outline-none"
       />
       <input
@@ -620,19 +627,19 @@ function LineRow({ line, onPatch, onRemove, onToggleIgnore, onApply, applying }:
       />
       <div className="flex shrink-0 items-center gap-1">
         {status === "unmatched" && !line.ignored && line.occurred_at && (
-          <button onClick={onApply} disabled={applying} title="Catat ke POS (koreksi saldo backdated)"
+          <button onClick={onApply} disabled={applying} title="Apply to POS (backdated balance correction)"
             className="flex items-center gap-0.5 border border-emerald-800 bg-emerald-950/30 px-1.5 py-1 text-[10px] uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/60 disabled:opacity-40">
-            <ArrowRightToLine size={11} /> {applying ? "…" : "Catat"}
+            <ArrowRightToLine size={11} /> {applying ? "…" : "Apply"}
           </button>
         )}
         {status === "matched" && (
-          <span className="px-1 text-[10px] uppercase tracking-wider text-emerald-600">cocok</span>
+          <span className="px-1 text-[10px] uppercase tracking-wider text-emerald-600">matched</span>
         )}
-        <button onClick={onToggleIgnore} title={line.ignored ? "Aktifkan" : "Abaikan"}
+        <button onClick={onToggleIgnore} title={line.ignored ? "Enable" : "Ignore"}
           className="border border-zinc-800 p-1 text-zinc-500 hover:text-zinc-200">
           {line.ignored ? <Eye size={12} /> : <EyeOff size={12} />}
         </button>
-        <button onClick={onRemove} title="Hapus baris"
+        <button onClick={onRemove} title="Remove row"
           className="border border-zinc-800 p-1 text-zinc-500 hover:text-red-400">
           <Trash2 size={12} />
         </button>

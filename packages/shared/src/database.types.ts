@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -1158,11 +1158,17 @@ export type Database = {
         }
         Returns: number
       }
-      _reverse_item_stock: { Args: { p_item_id: string }; Returns: undefined }
       _consume_stock_fifo: { Args: { p_item_id: string }; Returns: undefined }
+      _ensure_opening_batch: {
+        Args: { p_product_id: string }
+        Returns: undefined
+      }
       _restore_stock_fifo: { Args: { p_item_id: string }; Returns: undefined }
-      _sync_product_stock: { Args: { p_product_id: string }; Returns: undefined }
-      _ensure_opening_batch: { Args: { p_product_id: string }; Returns: undefined }
+      _reverse_item_stock: { Args: { p_item_id: string }; Returns: undefined }
+      _sync_product_stock: {
+        Args: { p_product_id: string }
+        Returns: undefined
+      }
       add_stock_batch: {
         Args: {
           p_note?: string
@@ -1231,12 +1237,6 @@ export type Database = {
           started_at: string
           status: Database["public"]["Enums"]["shift_status"]
         }
-        SetofOptions: {
-          from: "*"
-          to: "shifts"
-          isOneToOne: true
-          isSetofReturn: false
-        }
       }
       assign_pending_transaction: {
         Args: { p_product_id: string; p_qty?: number; p_tx_id: string }
@@ -1255,12 +1255,6 @@ export type Database = {
           status: Database["public"]["Enums"]["tx_status"]
           total: number
         }
-        SetofOptions: {
-          from: "*"
-          to: "transactions"
-          isOneToOne: true
-          isSetofReturn: false
-        }
       }
       branch_overview: {
         Args: { p_from: string; p_to: string }
@@ -1276,6 +1270,18 @@ export type Database = {
           revenue: number
           tx_count: number
           wallet_balance: number
+          warung_revenue: number
+        }[]
+      }
+      branch_warung_stats: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          branch_code: string
+          branch_id: string
+          branch_name: string
+          warung_active_days: number
+          warung_day_max: number
+          warung_day_min: number
           warung_revenue: number
         }[]
       }
@@ -1327,12 +1333,6 @@ export type Database = {
           started_at: string
           status: Database["public"]["Enums"]["shift_status"]
         }
-        SetofOptions: {
-          from: "*"
-          to: "shifts"
-          isOneToOne: true
-          isSetofReturn: false
-        }
       }
       create_sale: {
         Args: {
@@ -1362,14 +1362,8 @@ export type Database = {
           status: Database["public"]["Enums"]["tx_status"]
           total: number
         }
-        SetofOptions: {
-          from: "*"
-          to: "transactions"
-          isOneToOne: true
-          isSetofReturn: false
-        }
       }
-      current_branch: { Args: never; Returns: string }
+      current_branch: { Args: Record<PropertyKey, never>; Returns: string }
       delete_manual_mutation: {
         Args: { p_mutation_id: string }
         Returns: undefined
@@ -1403,20 +1397,14 @@ export type Database = {
           status: Database["public"]["Enums"]["tx_status"]
           total: number
         }
-        SetofOptions: {
-          from: "*"
-          to: "transactions"
-          isOneToOne: true
-          isSetofReturn: false
-        }
       }
       fund_emoney: {
         Args: { p_amount: number; p_note?: string; p_source_id: string }
         Returns: undefined
       }
-      is_admin: { Args: never; Returns: boolean }
-      is_owner: { Args: never; Returns: boolean }
-      is_super_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       konter_capital_overview: {
         Args: { p_branch_id?: string }
         Returns: {
@@ -1429,6 +1417,16 @@ export type Database = {
           total_injeksi: number
           total_prive: number
         }[]
+      }
+      reconcile_apply_correction: {
+        Args: {
+          p_amount: number
+          p_branch_id: string
+          p_note?: string
+          p_occurred_at: string
+          p_source_id: string
+        }
+        Returns: string
       }
       record_transfer: {
         Args: {
@@ -1480,16 +1478,6 @@ export type Database = {
           revenue: number
           tx_count: number
         }[]
-      }
-      reconcile_apply_correction: {
-        Args: {
-          p_amount: number
-          p_branch_id: string
-          p_note?: string
-          p_occurred_at: string
-          p_source_id: string
-        }
-        Returns: string
       }
       save_wallet_reconciliation: {
         Args: {
@@ -1568,6 +1556,7 @@ export type Database = {
           p_opening_cash: number
           p_opening_cash_warung?: number
           p_photo_path: string
+          p_branch_id?: string
         }
         Returns: {
           attendance_photo_path: string | null
@@ -1588,12 +1577,6 @@ export type Database = {
           staff_id: string
           started_at: string
           status: Database["public"]["Enums"]["shift_status"]
-        }
-        SetofOptions: {
-          from: "*"
-          to: "shifts"
-          isOneToOne: true
-          isSetofReturn: false
         }
       }
       treasury_overview: {
@@ -1622,12 +1605,6 @@ export type Database = {
           staff_id: string | null
           status: Database["public"]["Enums"]["tx_status"]
           total: number
-        }
-        SetofOptions: {
-          from: "*"
-          to: "transactions"
-          isOneToOne: true
-          isSetofReturn: false
         }
       }
     }

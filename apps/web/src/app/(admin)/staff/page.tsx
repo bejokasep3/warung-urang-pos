@@ -23,9 +23,9 @@ type LeaderRow = {
 };
 
 const RANK_PERIODS = [
-  { label: "7 hari", days: 7 },
-  { label: "30 hari", days: 30 },
-  { label: "90 hari", days: 90 },
+  { label: "7 days", days: 7 },
+  { label: "30 days", days: 30 },
+  { label: "90 days", days: 90 },
 ];
 
 const emptyForm = {
@@ -55,7 +55,7 @@ function addDays(dateStr: string, delta: number): string {
 function formatMinutes(min: number): string {
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);
-  return h > 0 ? `${h}j ${m}m` : `${m}m`;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
 async function callAdminStaff(body: Record<string, unknown>) {
@@ -70,7 +70,7 @@ async function callAdminStaff(body: Record<string, unknown>) {
     body: JSON.stringify(body),
   });
   const json = await res.json();
-  if (!res.ok) throw new Error(json.error ?? "Gagal memproses");
+  if (!res.ok) throw new Error(json.error ?? "Failed to process");
   return json;
 }
 
@@ -241,7 +241,7 @@ export default function StaffPage() {
       setModalOpen(false);
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan");
+      setError(err instanceof Error ? err.message : "Failed to save");
     } finally {
       setSaving(false);
     }
@@ -301,17 +301,17 @@ export default function StaffPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-bold">Manajemen Staff</h1>
-        <Button onClick={openCreate}><Plus size={15} /> Tambah akun</Button>
+        <h1 className="text-lg font-bold">Staff Management</h1>
+        <Button onClick={openCreate}><Plus size={15} /> Add account</Button>
       </div>
 
       {/* ── Tabel Akun ── */}
-      <Card title="Akun" className="overflow-x-auto">
+      <Card title="Accounts" className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
               <th className={thClass}>Username</th>
-              <th className={thClass}>Nama</th>
+              <th className={thClass}>Name</th>
               <th className={thClass}>Role</th>
               <th className={thClass}>Status</th>
               <th className={thClass}></th>
@@ -326,7 +326,7 @@ export default function StaffPage() {
                   <Badge color={p.role === "admin" ? "blue" : "gray"}>{p.role}</Badge>
                 </td>
                 <td className={tdClass}>
-                  <Badge color={p.is_active ? "green" : "red"}>{p.is_active ? "Aktif" : "Nonaktif"}</Badge>
+                  <Badge color={p.is_active ? "green" : "red"}>{p.is_active ? "Active" : "Inactive"}</Badge>
                 </td>
                 <td className={`${tdClass} whitespace-nowrap`}>
                   <Button variant="ghost" onClick={() => openEdit(p)} aria-label="Edit">
@@ -362,17 +362,17 @@ export default function StaffPage() {
         {!leaderboard ? (
           <Spinner />
         ) : leaderboard.length === 0 ? (
-          <EmptyState message="Belum ada shift pada periode ini" />
+          <EmptyState message="No shifts in this period" />
         ) : (
           <table className={tableClass}>
             <thead>
               <tr>
                 <th className={thClass}>#</th>
                 <th className={thClass}>Staff</th>
-                <th className={thClass}>Penjualan</th>
-                <th className={thClass}>Transaksi</th>
-                <th className={thClass}>Shift</th>
-                <th className={thClass}>Total Jam</th>
+                <th className={thClass}>Sales</th>
+                <th className={thClass}>Transactions</th>
+                <th className={thClass}>Shifts</th>
+                <th className={thClass}>Total Hours</th>
               </tr>
             </thead>
             <tbody>
@@ -395,13 +395,13 @@ export default function StaffPage() {
 
       {/* ── Riwayat Shift Harian ── */}
       <Card
-        title="Riwayat Shift Harian"
+        title="Daily Shift History"
         action={
           <div className="flex items-center gap-1">
             <button
               onClick={() => setSelectedDate((d) => addDays(d, -1))}
               className="border border-zinc-700 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors"
-              aria-label="Hari sebelumnya"
+              aria-label="Previous day"
             >
               <ChevronLeft size={14} />
             </button>
@@ -409,7 +409,7 @@ export default function StaffPage() {
               onClick={() => dateInputRef.current?.showPicker?.()}
               className="border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
             >
-              {new Date(`${selectedDate}T12:00:00`).toLocaleDateString("id-ID", {
+              {new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-US", {
                 weekday: "short", day: "2-digit", month: "short", year: "numeric",
               })}
             </button>
@@ -424,7 +424,7 @@ export default function StaffPage() {
               onClick={() => setSelectedDate((d) => addDays(d, 1))}
               disabled={isToday}
               className="border border-zinc-700 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors disabled:cursor-not-allowed disabled:opacity-30"
-              aria-label="Hari berikutnya"
+              aria-label="Next day"
             >
               <ChevronRight size={14} />
             </button>
@@ -433,7 +433,7 @@ export default function StaffPage() {
                 onClick={() => setSelectedDate(todayStr())}
                 className="border border-zinc-700 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-500 hover:bg-emerald-500/10 transition-colors"
               >
-                Hari ini
+                Today
               </button>
             )}
           </div>
@@ -442,7 +442,7 @@ export default function StaffPage() {
         {!dailyShifts ? (
           <Spinner />
         ) : dailyShifts.length === 0 ? (
-          <EmptyState message="Tidak ada aktivitas shift pada tanggal ini" />
+          <EmptyState message="No shift activity on this date" />
         ) : (
           <div className="space-y-2">
             {dailyShifts.map((s) => {
@@ -457,7 +457,7 @@ export default function StaffPage() {
                   {/* Foto absen */}
                   {s.photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.photoUrl} alt="Absen" className="h-12 w-12 shrink-0 border border-zinc-700 object-cover" />
+                    <img src={s.photoUrl} alt="Attendance" className="h-12 w-12 shrink-0 border border-zinc-700 object-cover" />
                   ) : (
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-zinc-800 bg-zinc-800 text-[10px] text-zinc-600">
                       —
@@ -469,15 +469,15 @@ export default function StaffPage() {
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-semibold text-emerald-400 text-sm">{staffName}</p>
                       <Badge color={isActive ? "green" : "gray"}>
-                        {isActive ? "Aktif" : "Selesai"}
+                        {isActive ? "Active" : "Ended"}
                       </Badge>
                     </div>
                     <p className="text-xs text-zinc-500">
-                      {new Date(s.started_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                      {new Date(s.started_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                       {" — "}
                       {s.ended_at
-                        ? new Date(s.ended_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
-                        : "sekarang"}
+                        ? new Date(s.ended_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
+                        : "now"}
                     </p>
                     {s.status === "closed" && (
                       <div className="mt-1 flex gap-3 text-[11px] text-zinc-500">
@@ -501,22 +501,22 @@ export default function StaffPage() {
       </Card>
 
       {/* ── Modal: Tambah / Edit Akun ── */}
-      <Modal open={modalOpen} title={form.user_id ? `Edit: ${form.username}` : "Akun Baru"} onClose={() => setModalOpen(false)}>
+      <Modal open={modalOpen} title={form.user_id ? `Edit: ${form.username}` : "New Account"} onClose={() => setModalOpen(false)}>
         <form onSubmit={handleSubmit} className="space-y-3">
           {!form.user_id && (
-            <Field label="Username (untuk login)">
+            <Field label="Username (for login)">
               <Input
                 value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })}
-                placeholder="huruf kecil / angka / underscore"
+                placeholder="lowercase / digits / underscore"
                 required
               />
             </Field>
           )}
-          <Field label="Nama tampilan">
+          <Field label="Display name">
             <Input value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} required />
           </Field>
-          <Field label={form.user_id ? "PIN baru (kosongkan jika tidak diganti)" : "PIN (6 digit)"}>
+          <Field label={form.user_id ? "New PIN (leave empty to keep current)" : "PIN (6 digits)"}>
             <Input
               type="password"
               inputMode="numeric"
@@ -528,8 +528,8 @@ export default function StaffPage() {
           </Field>
           <Field label="Role">
             <Select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as "staff" | "admin" })}>
-              <option value="staff">Staff (aplikasi kasir)</option>
-              <option value="admin">Admin (panel ini)</option>
+              <option value="staff">Staff (cashier app)</option>
+              <option value="admin">Admin (this panel)</option>
             </Select>
           </Field>
           {form.user_id && (
@@ -539,48 +539,48 @@ export default function StaffPage() {
                 checked={form.is_active}
                 onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
               />
-              Akun aktif (bisa login)
+              Account active (can log in)
             </label>
           )}
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Batal</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Menyimpan..." : "Simpan"}</Button>
+            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
           </div>
         </form>
       </Modal>
 
       {/* ── Modal: Edit Data Shift ── */}
-      <Modal open={editShift !== null} title="Edit Data Shift" onClose={() => setEditShift(null)}>
+      <Modal open={editShift !== null} title="Edit Shift Data" onClose={() => setEditShift(null)}>
         <form onSubmit={handleSaveShift} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Saldo Awal Konter">
+            <Field label="Opening Cash Konter">
               <Input type="number" value={editOpening} onChange={(e) => setEditOpening(e.target.value)} required />
             </Field>
-            <Field label="Saldo Awal Warung">
+            <Field label="Opening Cash Warung">
               <Input type="number" value={editOpeningWarung} onChange={(e) => setEditOpeningWarung(e.target.value)} required />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Saldo Akhir Konter">
+            <Field label="Closing Cash Konter">
               <Input type="number" value={editClosing} onChange={(e) => setEditClosing(e.target.value)} required />
             </Field>
-            <Field label="Saldo Akhir Warung">
+            <Field label="Closing Cash Warung">
               <Input type="number" value={editClosingWarung} onChange={(e) => setEditClosingWarung(e.target.value)} required />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Pengeluaran Konter">
+            <Field label="Expenses Konter">
               <Input type="number" value={editExpense} onChange={(e) => setEditExpense(e.target.value)} required />
             </Field>
-            <Field label="Pengeluaran Warung">
+            <Field label="Expenses Warung">
               <Input type="number" value={editExpenseWarung} onChange={(e) => setEditExpenseWarung(e.target.value)} required />
             </Field>
           </div>
           {editShiftError && <p className="text-sm text-red-400">{editShiftError}</p>}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setEditShift(null)}>Batal</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Menyimpan..." : "Simpan"}</Button>
+            <Button type="button" variant="secondary" onClick={() => setEditShift(null)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
           </div>
         </form>
       </Modal>
