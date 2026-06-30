@@ -801,34 +801,46 @@ export type Database = {
         Row: {
           amount: number
           branch_id: string
+          counterparty: string | null
           created_at: string
           description: string | null
           id: string
+          is_edited: boolean
+          kind: string | null
           match_status: string
           matched_mutation_id: string | null
           occurred_at: string | null
+          raw: string | null
           statement_id: string
         }
         Insert: {
           amount: number
           branch_id: string
+          counterparty?: string | null
           created_at?: string
           description?: string | null
           id?: string
+          is_edited?: boolean
+          kind?: string | null
           match_status?: string
           matched_mutation_id?: string | null
           occurred_at?: string | null
+          raw?: string | null
           statement_id: string
         }
         Update: {
           amount?: number
           branch_id?: string
+          counterparty?: string | null
           created_at?: string
           description?: string | null
           id?: string
+          is_edited?: boolean
+          kind?: string | null
           match_status?: string
           matched_mutation_id?: string | null
           occurred_at?: string | null
+          raw?: string | null
           statement_id?: string
         }
         Relationships: [
@@ -1362,6 +1374,16 @@ export type Database = {
           revenue: number
           tx_count: number
         }[]
+      }
+      reconcile_apply_correction: {
+        Args: {
+          p_amount: number
+          p_branch_id: string
+          p_note?: string
+          p_occurred_at: string
+          p_source_id: string
+        }
+        Returns: string
       }
       save_wallet_reconciliation: {
         Args: {
