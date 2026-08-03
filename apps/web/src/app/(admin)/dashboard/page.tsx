@@ -80,20 +80,30 @@ const MONTHS_EN = ["January","February","March","April","May","June","July","Aug
 const LOW_WALLET = 50_000;
 
 function getPeriodRange(periodMode: "rolling" | "month", days: number, monthAnchor: Date): [Date, Date] {
+  const monthStart = new Date(monthAnchor.getFullYear(), monthAnchor.getMonth(), 1, 0, 0, 0, 0);
+  const monthEnd = new Date(monthAnchor.getFullYear(), monthAnchor.getMonth() + 1, 1, 0, 0, 0, 0);
+
   if (periodMode === "month") {
-    const from = new Date(monthAnchor.getFullYear(), monthAnchor.getMonth(), 1, 0, 0, 0, 0);
-    const to = new Date(monthAnchor.getFullYear(), monthAnchor.getMonth() + 1, 1, 0, 0, 0, 0);
-    return [from, to];
+    return [monthStart, monthEnd];
   }
-  const from = new Date();
-  from.setDate(from.getDate() - (days - 1));
-  from.setHours(0, 0, 0, 0);
-  const to = new Date();
-  to.setDate(to.getDate() + 1);
+
+  // Rolling mode (7/14/30 days): clamp to monthStart and monthEnd of selected month
+  const rollingFrom = new Date();
+  rollingFrom.setDate(rollingFrom.getDate() - (days - 1));
+  rollingFrom.setHours(0, 0, 0, 0);
+
+  const from = rollingFrom < monthStart ? monthStart : rollingFrom;
+
+  const rollingTo = new Date();
+  rollingTo.setDate(rollingTo.getDate() + 1);
+  rollingTo.setHours(0, 0, 0, 0);
+
+  const to = rollingTo > monthEnd ? monthEnd : rollingTo;
+
   return [from, to];
 }
 
-function getPeriodDays(periodMode: "rolling" | "month", days: number, monthAnchor: Date): number {
+function getPeriodDays(periodMode: "rolling" | "month", days: number, monthAnchor: Date, fromDate?: Date): number {
   if (periodMode === "month") {
     const now = new Date();
     const isCurrentMonth =
@@ -101,6 +111,12 @@ function getPeriodDays(periodMode: "rolling" | "month", days: number, monthAncho
       monthAnchor.getMonth() === now.getMonth();
     if (isCurrentMonth) return Math.max(1, now.getDate());
     return new Date(monthAnchor.getFullYear(), monthAnchor.getMonth() + 1, 0).getDate();
+  }
+  if (fromDate) {
+    const now = new Date();
+    const diffMs = now.getTime() - fromDate.getTime();
+    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    return Math.max(1, Math.min(days, diffDays));
   }
   return days;
 }
@@ -253,7 +269,8 @@ export default function DashboardPage() {
   const nowIsCurrentMonth =
     monthAnchor.getFullYear() === now.getFullYear() &&
     monthAnchor.getMonth() === now.getMonth();
-  const periodDays = getPeriodDays(periodMode, days, monthAnchor);
+  const [from] = getPeriodRange(periodMode, days, monthAnchor);
+  const periodDays = getPeriodDays(periodMode, days, monthAnchor, from);
   const periodLabel =
     periodMode === "month"
       ? `${MONTHS_EN[monthAnchor.getMonth()]} ${monthAnchor.getFullYear()}`
