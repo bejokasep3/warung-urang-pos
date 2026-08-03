@@ -282,19 +282,19 @@ export default function DashboardPage() {
         <h1 className="text-lg font-bold text-gray-900">Dashboard</h1>
         <div className="flex flex-wrap items-center gap-2">
           {isSuper && (
-            <div className="flex gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
+            <div className="flex gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-sm">
               <button
                 onClick={() => setScope("global")}
-                className={`px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors ${
-                  scope === "global" ? "bg-amber-500 text-white" : "text-gray-600 hover:bg-gray-100"
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors ${
+                  scope === "global" ? "bg-amber-500 text-white shadow-sm" : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
                 Global
               </button>
               <button
                 onClick={() => setScope("branch")}
-                className={`px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors ${
-                  scope === "branch" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100"
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors ${
+                  scope === "branch" ? "bg-blue-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
                 Per Branch
@@ -302,14 +302,14 @@ export default function DashboardPage() {
             </div>
           )}
           {/* Rolling window selector */}
-          <div className="flex gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
+          <div className="flex gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-sm">
             {PERIODS.map((p) => (
               <button
                 key={p.days}
                 onClick={() => { setDays(p.days); setPeriodMode("rolling"); }}
-                className={`px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   periodMode === "rolling" && days === p.days
-                    ? "bg-blue-600 text-white"
+                    ? "bg-blue-600 text-white shadow-sm"
                     : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
@@ -318,18 +318,18 @@ export default function DashboardPage() {
             ))}
           </div>
           {/* Month navigator */}
-          <div className="flex items-center gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
+          <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-sm">
             <button
               onClick={prevMonth}
-              className="px-2 py-1 text-gray-600 transition-colors hover:bg-gray-100"
+              className="rounded-md px-2 py-1 text-gray-600 transition-colors hover:bg-gray-100"
             >
               <ChevronLeft size={14} />
             </button>
             <button
               onClick={() => setPeriodMode("month")}
-              className={`px-2.5 py-1 text-xs font-semibold transition-colors ${
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                 periodMode === "month"
-                  ? "bg-amber-500 text-white"
+                  ? "bg-amber-500 text-white shadow-sm"
                   : "text-gray-600 hover:bg-gray-100"
               }`}
             >
@@ -338,7 +338,7 @@ export default function DashboardPage() {
             <button
               onClick={nextMonth}
               disabled={nowIsCurrentMonth}
-              className="px-2 py-1 text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
+              className="rounded-md px-2 py-1 text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
             >
               <ChevronRight size={14} />
             </button>
@@ -500,19 +500,19 @@ function StaffLeaderboard({ periodLabel, branchId }: { periodLabel: string; bran
             Staff Leaderboard{titleSuffix}
           </h3>
         </div>
-        <div className="flex gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
+        <div className="flex gap-1 rounded-lg border border-gray-200 bg-white p-1 shadow-sm">
           <button
             onClick={() => setLbMode("month")}
-            className={`px-2.5 py-1 text-xs font-medium transition-colors ${
-              lbMode === "month" ? "bg-amber-500 text-white" : "text-gray-600 hover:bg-gray-100"
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              lbMode === "month" ? "bg-amber-500 text-white shadow-sm" : "text-gray-600 hover:bg-gray-100"
             }`}
           >
             {monthLabel}
           </button>
           <button
             onClick={() => setLbMode("overall")}
-            className={`px-2.5 py-1 text-xs font-medium transition-colors ${
-              lbMode === "overall" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100"
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              lbMode === "overall" ? "bg-blue-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-100"
             }`}
           >
             Overall
