@@ -110,7 +110,7 @@ export function TabBatch({ onChanged }: { onChanged?: () => void }) {
               <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. restock from Store A" />
             </Field>
             <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-between gap-3">
-              {error ? <p className="text-sm text-red-400">{error}</p> : <span />}
+              {error ? <p className="text-sm text-red-600">{error}</p> : <span />}
               <Button type="submit" disabled={saving}>
                 <PackagePlus size={14} /> {saving ? "Saving..." : "Add Batch"}
               </Button>
@@ -129,12 +129,12 @@ export function TabBatch({ onChanged }: { onChanged?: () => void }) {
               const totalRemaining = list.reduce((s, b) => s + Number(b.qty_remaining), 0);
               const nilaiStok = list.reduce((s, b) => s + Number(b.qty_remaining) * Number(b.unit_cost), 0);
               return (
-                <div key={product.id} className="border border-zinc-800">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-zinc-800 bg-zinc-900/60 px-3 py-2">
+                <div key={product.id} className="border border-gray-200">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 bg-white/70 px-3 py-2">
                     <p className="text-sm font-semibold">{product.name}</p>
-                    <p className="text-[10px] uppercase tracking-widest text-zinc-500">
-                      Remaining <span className="font-mono text-zinc-200">{totalRemaining}</span>
-                      {" · "}Value <span className="font-mono text-emerald-400">{formatIDR(nilaiStok)}</span>
+                    <p className="text-[10px] uppercase tracking-widest text-gray-500">
+                      Remaining <span className="font-mono text-gray-800">{totalRemaining}</span>
+                      {" · "}Value <span className="font-mono text-blue-600">{formatIDR(nilaiStok)}</span>
                     </p>
                   </div>
                   <div className="overflow-x-auto">
@@ -154,7 +154,7 @@ export function TabBatch({ onChanged }: { onChanged?: () => void }) {
                           const remaining = Number(b.qty_remaining);
                           const depleted = remaining <= 0;
                           return (
-                            <tr key={b.id} className={depleted ? "text-zinc-600" : "hover:bg-zinc-800/40"}>
+                            <tr key={b.id} className={depleted ? "text-gray-400" : "hover:bg-gray-100/70"}>
                               <td className={tdClass}>{fmtDate(b.created_at)}</td>
                               <td className={`${tdClass} font-mono tabular-nums`}>{Number(b.qty_received)}</td>
                               <td className={`${tdClass} font-mono tabular-nums`}>{remaining}</td>

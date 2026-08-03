@@ -187,7 +187,7 @@ export default function KeuanganPage() {
   async function handleAdjustKas() {
     if (!branchId) return;
     const raw = Number(formAmount.replace(/\D/g, ""));
-    if (!raw || raw <= 0) { setError("Nominal harus lebih dari 0"); return; }
+    if (!raw || raw <= 0) { setError("Amount must be greater than 0"); return; }
     const delta = formSign === "-" ? -raw : raw;
     setFormSaving(true); setError("");
     const { error: e } = await supabase().rpc("adjust_cash", {
@@ -202,7 +202,7 @@ export default function KeuanganPage() {
   async function handleSetOpeningBrankas() {
     if (!branchId) return;
     const raw = Number(formAmount.replace(/\D/g, ""));
-    if (!raw || raw <= 0) { setError("Nominal harus lebih dari 0"); return; }
+    if (!raw || raw <= 0) { setError("Amount must be greater than 0"); return; }
     setFormSaving(true); setError("");
     const { error: e } = await supabase().rpc("set_opening_brankas", {
       p_branch: branchId, p_segment: formSegment,
@@ -245,7 +245,7 @@ export default function KeuanganPage() {
   async function handleAdjustQris() {
     if (!branchId) return;
     const raw = Number(formAmount.replace(/\D/g, ""));
-    if (!raw || raw <= 0) { setError("Nominal harus lebih dari 0"); return; }
+    if (!raw || raw <= 0) { setError("Amount must be greater than 0"); return; }
     const delta = formSign === "-" ? -raw : raw;
     setFormSaving(true); setError("");
     const { error: e } = await supabase().rpc("adjust_qris", {
@@ -257,7 +257,7 @@ export default function KeuanganPage() {
   }
 
   if (!ready || (!overview && loading)) return <Spinner />;
-  if (!branchId) return <p className="text-sm text-zinc-500">Please select a branch first.</p>;
+  if (!branchId) return <p className="text-sm text-gray-500">Please select a branch first.</p>;
 
   // ── Derived ───────────────────────────────────────────────────────────────────
 
@@ -304,11 +304,11 @@ export default function KeuanganPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-bold">Finance</h1>
-          <p className="text-xs text-zinc-500">Vault cash, wallets, withdrawals, reports</p>
+          <p className="text-xs text-gray-500">Vault cash, wallets, withdrawals, reports</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {tab === "live" && heldSetoran.length > 0 && (
-            <Button variant="secondary" onClick={handleMarkDeposited} disabled={markingDeposited} className="py-1.5 text-xs text-emerald-400">
+            <Button variant="secondary" onClick={handleMarkDeposited} disabled={markingDeposited} className="py-1.5 text-xs text-blue-600">
               <CheckCheck size={13} />
               {markingDeposited ? "Processing..." : `Submit to Owner (${heldSetoran.length} · ${formatIDR(totalHeld)})`}
             </Button>
@@ -322,28 +322,28 @@ export default function KeuanganPage() {
       </div>
 
       {/* Tab bar */}
-      <div className="flex border-b border-zinc-800">
+      <div className="flex border-b border-gray-200">
         {(["live", "cek", "laporan", "rekonsiliasi", "analisis"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors ${
               tab === t
-                ? "border-b-2 border-emerald-500 text-emerald-400"
-                : "text-zinc-500 hover:text-zinc-300"
+                ? "border-b-2 border-blue-500 text-blue-600"
+                : "text-gray-500 hover:text-gray-700"
             }`}
           >
             {t === "live" ? "Live Balance"
               : t === "cek" ? "Check Wallet"
               : t === "laporan" ? "Monthly Report"
               : t === "rekonsiliasi" ? "Reconciliation"
-              : "Analisis Laba"}
+              : "Profit Analysis"}
           </button>
         ))}
       </div>
 
       {error && tab === "live" && (
-        <p className="border border-red-800 bg-red-950/30 px-3 py-2 text-xs text-red-400">{error}</p>
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>
       )}
 
       {/* ── TAB: SALDO LIVE ── */}
@@ -352,25 +352,25 @@ export default function KeuanganPage() {
 
           {/* Brankas overview */}
           {pockets.length > 0 && (
-            <div className="border border-zinc-800 bg-zinc-900">
-              <div className="border-b border-zinc-800 px-4 py-3">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">Vault</h2>
+            <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+              <div className="border-b border-gray-200 px-4 py-3">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-700">Vault</h2>
               </div>
-              <div className="grid gap-px bg-zinc-800 sm:grid-cols-2">
+              <div className="grid gap-px bg-gray-100 sm:grid-cols-2">
                 <PocketGroup label="Warung" pockets={warungPockets} accent="amber" />
-                <PocketGroup label="Konter" pockets={konterPockets} accent="emerald" />
+                <PocketGroup label="Konter" pockets={konterPockets} accent="blue" />
               </div>
             </div>
           )}
 
           {/* Treasury action buttons */}
           <div className="flex flex-wrap gap-1.5">
-            <span className="self-center text-[10px] uppercase tracking-widest text-zinc-600">Adjustments:</span>
+            <span className="self-center text-[10px] uppercase tracking-widest text-gray-400">Adjustments:</span>
             <Button variant="secondary" onClick={() => { resetForm(); setFormMode("adjust-kas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider"><Settings2 size={11} />Cash</Button>
             <Button variant="secondary" onClick={() => { resetForm(); setFormMode("isi-emoney"); }} disabled={formOpen || depositSources.length === 0} className="py-1.5 text-[10px] uppercase tracking-wider"><Smartphone size={11} />Fund E-Money</Button>
             <Button variant="secondary" onClick={() => { resetForm(); setFormMode("transfer-kas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider"><ArrowRightLeft size={11} />Transfer Vault</Button>
             <Button variant="secondary" onClick={() => { resetForm(); setFormMode("adjust-qris"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider"><Settings2 size={11} />QRIS</Button>
-            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("opening-brankas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider text-amber-400 border-amber-900/50"><Landmark size={11} />Opening Vault Balance</Button>
+            <Button variant="secondary" onClick={() => { resetForm(); setFormMode("opening-brankas"); }} disabled={formOpen} className="py-1.5 text-[10px] uppercase tracking-wider text-amber-600 border-amber-300/70"><Landmark size={11} />Opening Vault Balance</Button>
           </div>
 
           {/* Treasury forms */}
@@ -386,10 +386,10 @@ export default function KeuanganPage() {
           {formMode === "isi-emoney" && (
             <TreasuryForm title="Fund E-Money (from Konter Vault)" onCancel={resetForm} onSave={handleIsiEmoney} saving={formSaving}>
               <div className="flex-1 min-w-28">
-                <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Wallet</label>
+                <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Wallet</label>
                 <select
                   value={formSourceId} onChange={(e) => setFormSourceId(e.target.value)}
-                  className="w-full border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                  className="w-full border border-gray-300 bg-gray-50 px-2 py-1.5 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
                 >
                   <option value="">— select wallet —</option>
                   {depositSources.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -435,15 +435,15 @@ export default function KeuanganPage() {
           <div className="grid gap-3 lg:grid-cols-2">
 
             {/* KARTU WARUNG */}
-            <div className="border border-amber-900/40 bg-zinc-900">
-              <div className="border-b border-amber-900/30 bg-amber-950/15 px-4 py-3">
+            <div className="overflow-hidden rounded-lg border border-amber-200/60 bg-white">
+              <div className="border-b border-amber-300/50 bg-amber-50 px-4 py-3">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-amber-700">Warung — Grocery</p>
-                <p className="text-[10px] text-zinc-600">Vault + drawer + QRIS (Warung)</p>
+                <p className="text-[10px] text-gray-400">Vault + drawer + QRIS (Warung)</p>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold tabular-nums text-amber-100">
+                  <span className="text-2xl font-bold tabular-nums text-amber-900">
                     {formatIDR(saldoWarungLive)}
                   </span>
-                  <span className="text-[10px] text-zinc-600">live balance</span>
+                  <span className="text-[10px] text-gray-400">live balance</span>
                 </div>
                 <div className="mt-2 space-y-1">
                   <AssetRow label="Vault Balance" value={warungPockets.find(p => p.kind === "brankas")?.balance ?? 0} />
@@ -451,12 +451,12 @@ export default function KeuanganPage() {
                   <AssetRow label="QRIS Balance" value={warungPockets.find(p => p.kind === "qris")?.balance ?? 0} />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-px border-b border-zinc-800 bg-zinc-800">
+              <div className="grid grid-cols-3 gap-px border-b border-gray-200 bg-gray-100">
                 <MetrikCard label="This Month's Profit" value={formatIDR(labaWarungBulan)} sub={`margin ${marginPct}%`} />
                 <MetrikCard label="Withdrawn" value={formatIDR(setoranWarungBulan)} sub="this month" warn />
                 <MetrikCard label="Available" value={formatIDR(availableWarung)} sub={availableWarung < 0 ? "over-draw!" : "remaining"} accent={availableWarung >= 0} danger={availableWarung < 0} />
               </div>
-              <div className="border-b border-zinc-800 px-3 py-2">
+              <div className="border-b border-gray-200 px-3 py-2">
                 {formMode === "setoran-warung" ? (
                   <SetoranForm label="Record Warung Withdrawal" amount={formAmount} note={formNote} date={formDate}
                     onAmount={setFormAmount} onNote={setFormNote} onDate={setFormDate}
@@ -471,13 +471,13 @@ export default function KeuanganPage() {
             </div>
 
             {/* KARTU KONTER */}
-            <div className="border border-emerald-900/40 bg-zinc-900">
-              <div className="border-b border-emerald-900/30 bg-emerald-950/10 px-4 py-3">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-700">Konter — Digital</p>
-                <p className="text-[10px] text-zinc-600">E-money + voucher + Konter drawer cash</p>
+            <div className="overflow-hidden rounded-lg border border-blue-200/60 bg-white">
+              <div className="border-b border-blue-200/50 bg-blue-50 px-4 py-3">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-blue-700">Konter — Digital</p>
+                <p className="text-[10px] text-gray-400">E-money + voucher + Konter drawer cash</p>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold tabular-nums text-emerald-100">{formatIDR(saldoKonterLive)}</span>
-                  <span className="text-[10px] text-zinc-600">total balance</span>
+                  <span className="text-2xl font-bold tabular-nums text-blue-900">{formatIDR(saldoKonterLive)}</span>
+                  <span className="text-[10px] text-gray-400">total balance</span>
                 </div>
                 <div className="mt-2 space-y-1">
                   <AssetRow label="Wallet Balance (total)" value={overview?.aset_dompet ?? 0} />
@@ -485,12 +485,12 @@ export default function KeuanganPage() {
                   <AssetRow label="Drawer Cash" value={overview?.aset_tunai ?? 0} />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-px border-b border-zinc-800 bg-zinc-800">
+              <div className="grid grid-cols-3 gap-px border-b border-gray-200 bg-gray-100">
                 <MetrikCard label="This Month's Profit" value={formatIDR(labaKonterBulan)} sub="from sales data" />
                 <MetrikCard label="Withdrawn" value={formatIDR(setoranKonterBulan)} sub="this month" warn />
                 <MetrikCard label="Available" value={formatIDR(availableKonter)} sub={availableKonter < 0 ? "over-draw!" : "remaining"} accent={availableKonter >= 0} danger={availableKonter < 0} />
               </div>
-              <div className="border-b border-zinc-800 px-3 py-2">
+              <div className="border-b border-gray-200 px-3 py-2">
                 {formMode === "setoran-konter" ? (
                   <SetoranForm label="Record Konter Withdrawal" amount={formAmount} note={formNote} date={formDate}
                     onAmount={setFormAmount} onNote={setFormNote} onDate={setFormDate}
@@ -504,35 +504,35 @@ export default function KeuanganPage() {
               <SetoranLog list={konterSetoran} emptyLabel="No withdrawals for Konter yet." />
 
               {/* Rekonsiliasi modal */}
-              <div className="border-t border-zinc-800 bg-zinc-950/40 px-3 py-3 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Konter Capital Reconciliation</p>
+              <div className="border-t border-gray-200 bg-gray-100/60 px-3 py-3 space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Konter Capital Reconciliation</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Surplus (vs capital)</p>
-                    <p className={`tabular-nums text-sm font-bold ${selisihModal >= 0 ? "text-emerald-300" : "text-red-400"}`}>
+                    <p className="text-[10px] uppercase tracking-widest text-gray-400">Surplus (vs capital)</p>
+                    <p className={`tabular-nums text-sm font-bold ${selisihModal >= 0 ? "text-blue-700" : "text-red-600"}`}>
                       {selisihModal >= 0 ? "+" : ""}{formatIDR(selisihModal)}
                     </p>
-                    <p className="text-[10px] text-zinc-600">Konter balance − opening capital</p>
+                    <p className="text-[10px] text-gray-400">Konter balance − opening capital</p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Profit from Sales</p>
-                    <p className="tabular-nums text-sm font-bold text-emerald-300">{formatIDR(labaKonterData)}</p>
-                    <p className="text-[10px] text-zinc-600">From recorded transactions</p>
+                    <p className="text-[10px] uppercase tracking-widest text-gray-400">Profit from Sales</p>
+                    <p className="tabular-nums text-sm font-bold text-blue-700">{formatIDR(labaKonterData)}</p>
+                    <p className="text-[10px] text-gray-400">From recorded transactions</p>
                   </div>
                 </div>
-                <div className={`flex items-center justify-between border px-2 py-1.5 ${selisihRekon === 0 ? "border-emerald-800 bg-emerald-950/20" : "border-red-900 bg-red-950/20"}`}>
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-500">Asset vs expected capital gap</span>
-                  <span className={`tabular-nums text-xs font-bold ${selisihRekon === 0 ? "text-emerald-400" : "text-red-400"}`}>
+                <div className={`flex items-center justify-between rounded-lg border px-2 py-1.5 ${selisihRekon === 0 ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"}`}>
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500">Asset vs expected capital gap</span>
+                  <span className={`tabular-nums text-xs font-bold ${selisihRekon === 0 ? "text-green-600" : "text-red-600"}`}>
                     {selisihRekon >= 0 ? "+" : ""}{formatIDR(selisihRekon)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[10px] text-zinc-600">Opening Capital</p>
-                    <p className="tabular-nums text-xs text-zinc-300">
+                    <p className="text-[10px] text-gray-400">Opening Capital</p>
+                    <p className="tabular-nums text-xs text-gray-700">
                       {hasBaseline
-                        ? <>{formatIDR(overview!.modal_awal)}{overview?.modal_awal_date && <span className="ml-1 text-[10px] text-zinc-600">since {fmtDate(overview.modal_awal_date)}</span>}</>
-                        : <span className="text-amber-500">Not set</span>
+                        ? <>{formatIDR(overview!.modal_awal)}{overview?.modal_awal_date && <span className="ml-1 text-[10px] text-gray-400">since {fmtDate(overview.modal_awal_date)}</span>}</>
+                        : <span className="text-amber-600">Not set</span>
                       }
                     </p>
                   </div>
@@ -547,8 +547,8 @@ export default function KeuanganPage() {
                     warn="A new baseline resets profit calculation from this date." />
                 )}
                 <div className="flex items-center justify-between">
-                  <p className="text-[10px] text-zinc-600">Total Injected: +{formatIDR(overview?.total_injeksi ?? 0)}</p>
-                  <Button variant="secondary" onClick={() => { resetForm(); setFormMode("injeksi"); }} disabled={formOpen} className="py-1 text-[10px] text-emerald-400">
+                  <p className="text-[10px] text-gray-400">Total Injected: +{formatIDR(overview?.total_injeksi ?? 0)}</p>
+                  <Button variant="secondary" onClick={() => { resetForm(); setFormMode("injeksi"); }} disabled={formOpen} className="py-1 text-[10px] text-blue-600">
                     <PlusCircle size={10} /> Add Capital
                   </Button>
                 </div>
@@ -559,17 +559,17 @@ export default function KeuanganPage() {
                 )}
                 {movements.length > 0 && (
                   <div className="space-y-1 pt-1">
-                    <p className="text-[10px] uppercase tracking-widest text-zinc-600">Capital History</p>
+                    <p className="text-[10px] uppercase tracking-widest text-gray-400">Capital History</p>
                     {movements.map(m => (
                       <div key={m.id} className="flex items-center justify-between text-[10px]">
                         <div className="flex items-center gap-1.5">
-                          <span className={`border px-1 py-0.5 text-[9px] font-bold uppercase ${m.kind === "injeksi" ? "border-emerald-800 text-emerald-400" : "border-zinc-700 text-zinc-500"}`}>
+                          <span className={`border px-1 py-0.5 text-[9px] font-bold uppercase ${m.kind === "injeksi" ? "border-blue-200 text-blue-600" : "border-gray-300 text-gray-500"}`}>
                             {m.kind === "injeksi" ? "injection" : m.kind === "baseline" ? "opening capital" : "adjust"}
                           </span>
-                          <span className="text-zinc-600">{fmtDate(m.occurred_at)}</span>
-                          {m.note && <span className="text-zinc-600">{m.note}</span>}
+                          <span className="text-gray-400">{fmtDate(m.occurred_at)}</span>
+                          {m.note && <span className="text-gray-400">{m.note}</span>}
                         </div>
-                        <span className={`tabular-nums font-semibold ${m.kind === "injeksi" ? "text-emerald-400" : "text-zinc-300"}`}>
+                        <span className={`tabular-nums font-semibold ${m.kind === "injeksi" ? "text-blue-600" : "text-gray-700"}`}>
                           {m.kind === "injeksi" ? "+" : ""}{formatIDR(m.amount)}
                         </span>
                       </div>
@@ -582,11 +582,11 @@ export default function KeuanganPage() {
 
           {/* Panduan */}
           <Card title="How to Read">
-            <div className="space-y-1.5 text-xs text-zinc-500">
-              <p><span className="text-zinc-300">Live Balance — Warung</span> — total of all Warung pockets (vault + drawer + QRIS), auto-updated on shift open/close &amp; manual corrections.</p>
-              <p><span className="text-zinc-300">Total Balance — Konter</span> — digital wallets + voucher stock + drawer cash, all from shift &amp; transaction data.</p>
-              <p><span className="text-zinc-300">Vault Overview</span> — vault cash is auto-updated on shift open/close &amp; owner submissions. Manual corrections via the buttons above.</p>
-              <p><span className="text-zinc-300">Submit to Owner</span> — appears when there are pending withdrawals. Click to mark all as submitted.</p>
+            <div className="space-y-1.5 text-xs text-gray-500">
+              <p><span className="text-gray-700">Live Balance — Warung</span> — total of all Warung pockets (vault + drawer + QRIS), auto-updated on shift open/close &amp; manual corrections.</p>
+              <p><span className="text-gray-700">Total Balance — Konter</span> — digital wallets + voucher stock + drawer cash, all from shift &amp; transaction data.</p>
+              <p><span className="text-gray-700">Vault Overview</span> — vault cash is auto-updated on shift open/close &amp; owner submissions. Manual corrections via the buttons above.</p>
+              <p><span className="text-gray-700">Submit to Owner</span> — appears when there are pending withdrawals. Click to mark all as submitted.</p>
             </div>
           </Card>
         </div>
@@ -615,24 +615,24 @@ export default function KeuanganPage() {
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-function PocketGroup({ label, pockets, accent }: { label: string; pockets: Pocket[]; accent: "amber" | "emerald" }) {
+function PocketGroup({ label, pockets, accent }: { label: string; pockets: Pocket[]; accent: "amber" | "blue" }) {
   const total = pockets.reduce((s, p) => s + p.balance, 0);
-  const borderColor = accent === "amber" ? "border-l-amber-700" : "border-l-emerald-700";
-  const labelColor = accent === "amber" ? "text-amber-700" : "text-emerald-700";
+  const borderColor = accent === "amber" ? "border-l-amber-700" : "border-l-blue-700";
+  const labelColor = accent === "amber" ? "text-amber-700" : "text-blue-700";
   return (
-    <div className={`border-l-2 bg-zinc-900 px-3 py-2.5 ${borderColor}`}>
+    <div className={`border-l-2 bg-white px-3 py-2.5 ${borderColor}`}>
       <p className={`mb-1.5 text-[10px] font-bold uppercase tracking-widest ${labelColor}`}>{label}</p>
       <div className="space-y-1">
         {pockets.map(p => (
           <div key={`${p.segment}-${p.kind}-${p.label}`} className="flex items-center justify-between">
-            <span className="text-[10px] text-zinc-500">{p.label}</span>
-            <span className={`tabular-nums text-xs font-semibold ${p.balance < 0 ? "text-red-400" : "text-zinc-200"}`}>{formatIDR(p.balance)}</span>
+            <span className="text-[10px] text-gray-500">{p.label}</span>
+            <span className={`tabular-nums text-xs font-semibold ${p.balance < 0 ? "text-red-600" : "text-gray-800"}`}>{formatIDR(p.balance)}</span>
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex items-center justify-between border-t border-zinc-800 pt-1.5">
-        <span className="text-[10px] uppercase tracking-wider text-zinc-600">Total</span>
-        <span className={`tabular-nums text-sm font-bold ${accent === "amber" ? "text-amber-200" : "text-emerald-200"}`}>{formatIDR(total)}</span>
+      <div className="mt-1.5 flex items-center justify-between border-t border-gray-200 pt-1.5">
+        <span className="text-[10px] uppercase tracking-wider text-gray-400">Total</span>
+        <span className={`tabular-nums text-sm font-bold ${accent === "amber" ? "text-amber-700" : "text-blue-800"}`}>{formatIDR(total)}</span>
       </div>
     </div>
   );
@@ -643,8 +643,8 @@ function TreasuryForm({ title, children, onCancel, onSave, saving }: {
   title: string; children: React.ReactNode; onCancel: () => void; onSave: () => void; saving: boolean;
 }) {
   return (
-    <div className="space-y-2 border border-zinc-700 bg-zinc-900 p-3">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">{title}</p>
+    <div className="space-y-2 rounded-lg border border-gray-300 bg-white p-3">
+      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-600">{title}</p>
       <div className="flex flex-wrap gap-2">{children}</div>
       <div className="flex gap-2">
         <Button onClick={onSave} disabled={saving} className="py-1.5 text-xs">{saving ? "Saving..." : "Save"}</Button>
@@ -659,10 +659,10 @@ function SelectField({ label, value, onChange, options }: {
 }) {
   return (
     <div>
-      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">{label}</label>
+      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">{label}</label>
       <select
         value={value} onChange={e => onChange(e.target.value)}
-        className="border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+        className="border border-gray-300 bg-gray-50 px-2 py-1.5 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
       >
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -673,12 +673,12 @@ function SelectField({ label, value, onChange, options }: {
 function SignField({ sign, onSign }: { sign: "+" | "-"; onSign: (v: "+" | "-") => void }) {
   return (
     <div>
-      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Operation</label>
+      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Operation</label>
       <div className="flex">
         {(["+", "-"] as const).map(s => (
           <button
             key={s} onClick={() => onSign(s)}
-            className={`w-9 border py-1.5 text-sm font-bold transition-colors ${sign === s ? (s === "+" ? "border-emerald-600 bg-emerald-900 text-emerald-300" : "border-red-700 bg-red-950 text-red-300") : "border-zinc-700 bg-zinc-950 text-zinc-500 hover:text-zinc-200"}`}
+            className={`w-9 border py-1.5 text-sm font-bold transition-colors ${sign === s ? (s === "+" ? "border-blue-600 bg-blue-100 text-blue-700" : "border-red-700 bg-red-50 text-red-700") : "border-gray-300 bg-gray-50 text-gray-500 hover:text-gray-800"}`}
           >
             {s}
           </button>
@@ -691,7 +691,7 @@ function SignField({ sign, onSign }: { sign: "+" | "-"; onSign: (v: "+" | "-") =
 function AmountField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex-1 min-w-28">
-      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Amount</label>
+      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Amount</label>
       <Input type="text" inputMode="numeric" placeholder="0" value={value} onChange={e => onChange(e.target.value)}
         className="py-1.5 text-right text-xs font-mono tabular-nums" />
     </div>
@@ -701,7 +701,7 @@ function AmountField({ value, onChange }: { value: string; onChange: (v: string)
 function NoteField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex-[2] min-w-36">
-      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Note</label>
+      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Note</label>
       <Input type="text" placeholder="optional" value={value} onChange={e => onChange(e.target.value)} className="py-1.5 text-xs" />
     </div>
   );
@@ -710,12 +710,12 @@ function NoteField({ value, onChange }: { value: string; onChange: (v: string) =
 function MetrikCard({ label, value, sub, warn, accent, danger }: {
   label: string; value: string; sub?: string; warn?: boolean; accent?: boolean; danger?: boolean;
 }) {
-  const valColor = danger ? "text-red-400" : accent ? "text-emerald-300" : warn ? "text-amber-400" : "text-zinc-100";
+  const valColor = danger ? "text-red-600" : accent ? "text-blue-700" : warn ? "text-amber-600" : "text-gray-900";
   return (
-    <div className="bg-zinc-900 p-2.5">
-      <p className="text-[10px] uppercase tracking-widest text-zinc-600">{label}</p>
+    <div className="bg-white p-2.5">
+      <p className="text-[10px] uppercase tracking-widest text-gray-400">{label}</p>
       <p className={`mt-0.5 font-mono tabular-nums text-sm font-bold ${valColor}`}>{value}</p>
-      {sub && <p className={`text-[10px] ${danger ? "text-red-500" : "text-zinc-600"}`}>{sub}</p>}
+      {sub && <p className={`text-[10px] ${danger ? "text-red-500" : "text-gray-400"}`}>{sub}</p>}
     </div>
   );
 }
@@ -723,28 +723,28 @@ function MetrikCard({ label, value, sub, warn, accent, danger }: {
 function AssetRow({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center justify-between">
-      <span className="text-[10px] text-zinc-500">{label}</span>
-      <span className="tabular-nums text-xs font-semibold text-zinc-100">{formatIDR(value)}</span>
+      <span className="text-[10px] text-gray-500">{label}</span>
+      <span className="tabular-nums text-xs font-semibold text-gray-900">{formatIDR(value)}</span>
     </div>
   );
 }
 
 function SetoranLog({ list, emptyLabel }: { list: SetoranRow[]; emptyLabel: string }) {
-  if (list.length === 0) return <p className="px-3 py-3 text-center text-[10px] text-zinc-600">{emptyLabel}</p>;
+  if (list.length === 0) return <p className="px-3 py-3 text-center text-[10px] text-gray-400">{emptyLabel}</p>;
   return (
-    <div className="max-h-52 divide-y divide-zinc-800/40 overflow-y-auto">
+    <div className="max-h-52 divide-y divide-gray-200/50 overflow-y-auto">
       {list.map(s => (
         <div key={s.id} className="flex items-center justify-between px-3 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={`border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${s.status === "held" ? "border-amber-800 text-amber-500" : "border-zinc-700 text-zinc-600"}`}>
+            <span className={`border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${s.status === "held" ? "border-amber-300 text-amber-600" : "border-gray-300 text-gray-400"}`}>
               {s.status === "held" ? "transit" : "deposited"}
             </span>
-            <span className="text-[10px] text-zinc-500">
+            <span className="text-[10px] text-gray-500">
               {new Date(s.occurred_at).toLocaleDateString("en-US", { day: "numeric", month: "short" })}
             </span>
-            {s.note && <span className="text-[10px] text-zinc-600">{s.note}</span>}
+            {s.note && <span className="text-[10px] text-gray-400">{s.note}</span>}
           </div>
-          <span className="tabular-nums text-sm font-semibold text-amber-300">{formatIDR(s.amount)}</span>
+          <span className="tabular-nums text-sm font-semibold text-amber-700">{formatIDR(s.amount)}</span>
         </div>
       ))}
     </div>
@@ -758,19 +758,19 @@ function SetoranForm({ label, amount, note, date, onAmount, onNote, onDate, onSa
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">{label}</p>
+      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">{label}</p>
       <div className="flex flex-wrap gap-2">
         <div>
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Date</label>
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Date</label>
           <Input type="date" value={date} onChange={e => onDate(e.target.value)} className="py-1.5 text-xs" />
         </div>
         <div className="flex-1 min-w-28">
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Amount</label>
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Amount</label>
           <Input type="text" inputMode="numeric" placeholder="0" value={amount} onChange={e => onAmount(e.target.value)}
             className="py-1.5 text-right text-xs font-mono tabular-nums" />
         </div>
         <div className="flex-[2] min-w-36">
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Note</label>
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Note</label>
           <Input type="text" placeholder="optional" value={note} onChange={e => onNote(e.target.value)} className="py-1.5 text-xs" />
         </div>
       </div>
@@ -789,16 +789,16 @@ function SimpleForm({ label, amount, note, onAmount, onNote, onSave, onCancel, s
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">{label}</p>
-      {warn && <p className="text-[10px] text-amber-500">{warn}</p>}
+      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">{label}</p>
+      {warn && <p className="text-[10px] text-amber-600">{warn}</p>}
       <div className="flex flex-wrap gap-2">
         <div className="flex-1 min-w-28">
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Amount</label>
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Amount</label>
           <Input type="text" inputMode="numeric" placeholder="0" value={amount} onChange={e => onAmount(e.target.value)}
             className="py-1.5 text-right text-xs font-mono tabular-nums" />
         </div>
         <div className="flex-[2] min-w-36">
-          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Note</label>
+          <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Note</label>
           <Input type="text" placeholder="optional" value={note} onChange={e => onNote(e.target.value)} className="py-1.5 text-xs" />
         </div>
       </div>

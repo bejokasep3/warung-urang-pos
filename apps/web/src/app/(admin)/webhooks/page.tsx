@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, Pencil, Copy, Send, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
-import { type Database } from "@pos-kita/shared";
+import { formatIDR, type Database } from "@pos-kita/shared";
 import { supabase, FUNCTIONS_URL } from "@/lib/supabase";
 import { useBranch } from "@/lib/branch";
 import {
@@ -240,19 +240,19 @@ export default function WebhooksPage() {
           <Spinner />
         ) : (
           <div className="space-y-4 text-sm">
-            <p className="text-xs text-zinc-500">
-              Set header <code className="text-zinc-300">x-webhook-secret</code> = the secret below
+            <p className="text-xs text-gray-500">
+              Set header <code className="text-gray-700">x-webhook-secret</code> = the secret below
               on this branch&apos;s make.com scenario. The branch is detected automatically from the secret — no extra fields needed.
             </p>
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-zinc-600">Endpoint</p>
-              <code className="block break-all bg-zinc-900 border border-zinc-800 px-2 py-1 text-xs text-emerald-300/90">
+              <p className="text-[10px] uppercase tracking-wider text-gray-400">Endpoint</p>
+              <code className="block break-all rounded-lg bg-white border border-gray-200 px-2 py-1 text-xs text-blue-700/90">
                 {webhookUrl}
               </code>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-zinc-600">Header</p>
-              <code className="block break-all bg-zinc-900 border border-zinc-800 px-2 py-1 text-xs text-emerald-300/90">
+              <p className="text-[10px] uppercase tracking-wider text-gray-400">Header</p>
+              <code className="block break-all rounded-lg bg-white border border-gray-200 px-2 py-1 text-xs text-blue-700/90">
                 x-webhook-secret: {branchConfig.webhook_secret ?? "—"}
               </code>
             </div>
@@ -262,7 +262,7 @@ export default function WebhooksPage() {
               </Button>
               <Button
                 variant="ghost"
-                className="!text-amber-400 hover:!text-amber-300 text-xs"
+                className="!text-amber-600 hover:!text-amber-700 text-xs"
                 onClick={handleRegenerate}
                 disabled={regenerating}
               >
@@ -293,7 +293,7 @@ export default function WebhooksPage() {
           </div>
         </div>
         {testResult && (
-          <pre className="mt-2 overflow-x-auto border border-zinc-800 bg-black/60 p-3 text-xs text-emerald-300">
+          <pre className="mt-2 overflow-x-auto rounded-lg border border-gray-200 bg-gray-50 p-3 font-mono text-xs text-gray-800">
             {testResult}
           </pre>
         )}
@@ -316,14 +316,14 @@ export default function WebhooksPage() {
                 <th className={thClass}>Priority</th>
                 <th className={thClass}>Name</th>
                 <th className={thClass}>Pattern (regex)</th>
-                <th className={thClass}>Produk</th>
+                <th className={thClass}>Product</th>
                 <th className={thClass}>Status</th>
                 <th className={thClass}></th>
               </tr>
             </thead>
             <tbody>
               {rules.map((rule) => (
-                <tr key={rule.id} className="hover:bg-zinc-800/40">
+                <tr key={rule.id} className="hover:bg-gray-100/70">
                   <td className={tdClass}>{rule.priority}</td>
                   <td className={`${tdClass} font-medium`}>{rule.name}</td>
                   <td className={tdClass}><code className="text-xs">{rule.pattern}</code></td>
@@ -339,7 +339,7 @@ export default function WebhooksPage() {
                     </Button>
                     <Button
                       variant="ghost"
-                      className="!text-red-400 hover:!text-red-300"
+                      className="!text-red-600 hover:!text-red-700"
                       onClick={() => handleDelete(rule)}
                     >
                       Delete
@@ -370,7 +370,7 @@ export default function WebhooksPage() {
               value={logDate}
               max={today}
               onChange={(e) => e.target.value && setLogDate(e.target.value)}
-              className="border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs text-zinc-200 focus:outline-none focus:border-zinc-500"
+              className="rounded-lg border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-800 focus:outline-none focus:border-gray-500"
             />
             <Button
               variant="ghost"
@@ -382,7 +382,7 @@ export default function WebhooksPage() {
               <ChevronRight size={16} />
             </Button>
             {logDate !== today && (
-              <Button variant="ghost" className="text-xs !text-zinc-400" onClick={() => setLogDate(today)}>
+              <Button variant="ghost" className="text-xs !text-gray-600" onClick={() => setLogDate(today)}>
                 Today
               </Button>
             )}
@@ -390,9 +390,9 @@ export default function WebhooksPage() {
         }
       >
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-xs text-zinc-500">{formattedDate}</p>
+          <p className="text-xs text-gray-500">{formattedDate}</p>
           {logSummary && logSummary.total > 0 && (
-            <p className="font-mono text-xs text-zinc-500">
+            <p className="font-mono text-xs text-gray-500">
               {logSummary.total} events · {logSummary.matched} matched · {logSummary.other} other
             </p>
           )}
@@ -402,16 +402,16 @@ export default function WebhooksPage() {
         ) : events.length === 0 ? (
           <EmptyState message="No webhooks received on this date" />
         ) : (
-          <div className="divide-y divide-zinc-800">
+          <div className="divide-y divide-gray-200">
             {events.map((ev) => {
               const badge = STATUS_BADGE[ev.status] ?? { color: "gray" as const, label: ev.status };
               return (
                 <div key={ev.id} className="flex items-start justify-between gap-2 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{ev.payload_text ?? JSON.stringify(ev.raw_payload)}</p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-gray-500">
                       {new Date(ev.created_at).toLocaleString("en-US")}
-                      {ev.parsed_amount !== null && ` · Rp ${Number(ev.parsed_amount).toLocaleString("en-US")}`}
+                      {ev.parsed_amount !== null && ` · ${formatIDR(Number(ev.parsed_amount))}`}
                     </p>
                   </div>
                   <Badge color={badge.color}>{badge.label}</Badge>
@@ -472,7 +472,7 @@ export default function WebhooksPage() {
             />
             Rule active
           </label>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>

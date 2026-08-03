@@ -54,8 +54,8 @@ export function TabCek() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-200">Check Wallet</h2>
-          <p className="text-[10px] text-zinc-500">
+          <h2 className="text-sm font-bold uppercase tracking-widest text-gray-800">Check Wallet</h2>
+          <p className="text-[10px] text-gray-500">
             Compare the balance in your wallet app against the POS records.
           </p>
         </div>
@@ -65,7 +65,7 @@ export function TabCek() {
       </div>
 
       {sources.length === 0 ? (
-        <div className="border border-zinc-800 py-8 text-center text-sm text-zinc-500">
+        <div className="rounded-lg border border-gray-200 py-8 text-center text-sm text-gray-500">
           No active wallets for this branch.
         </div>
       ) : (
@@ -80,9 +80,9 @@ export function TabCek() {
             const hasSaved = !!check?.savedAt;
 
             return (
-              <div key={src.id} className="space-y-3 border border-zinc-800 bg-zinc-900 p-4">
+              <div key={src.id} className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-widest text-zinc-200">{src.name}</p>
+                  <p className="text-xs font-bold uppercase tracking-widest text-gray-800">{src.name}</p>
                   {hasSaved && variance !== null && (
                     isZero
                       ? <Badge color="green"><CheckCircle2 size={10} className="mr-1" />Match</Badge>
@@ -91,17 +91,17 @@ export function TabCek() {
                 </div>
 
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">POS Balance</p>
-                  <p className="mt-0.5 font-mono text-xl font-bold tabular-nums text-zinc-100">{formatIDR(posBalance)}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">POS Balance</p>
+                  <p className="mt-0.5 font-mono text-xl font-bold tabular-nums text-gray-900">{formatIDR(posBalance)}</p>
                   {check?.savedAt && (
-                    <p className="mt-0.5 text-[10px] text-zinc-600">
+                    <p className="mt-0.5 text-[10px] text-gray-400">
                       Checked at {check.savedAt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Actual balance (in app)</p>
+                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-gray-500">Actual balance (in app)</p>
                   <Input
                     type="number" min="0" step="1" placeholder="Enter balance…"
                     value={rawInput}
@@ -111,12 +111,12 @@ export function TabCek() {
                 </div>
 
                 {variance !== null && !isNaN(variance) && (
-                  <div className={`border p-3 ${isZero ? "border-emerald-500/30 bg-emerald-500/5" : "border-red-500/30 bg-red-500/5"}`}>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Variance (actual − POS)</p>
-                    <p className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${isZero ? "text-emerald-400" : "text-red-400"}`}>
+                  <div className={`rounded-lg border p-3 ${isZero ? "border-green-500/30 bg-green-500/5" : "border-red-500/30 bg-red-500/5"}`}>
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Variance (actual − POS)</p>
+                    <p className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${isZero ? "text-green-600" : "text-red-600"}`}>
                       {variance > 0 ? "+" : ""}{formatIDR(variance)}
                     </p>
-                    <p className="mt-1 text-[11px] text-zinc-500">
+                    <p className="mt-1 text-[11px] text-gray-500">
                       {isZero
                         ? "Balances match — no missing transactions."
                         : variance > 0
@@ -145,17 +145,17 @@ export function TabCek() {
 
       <Card title="Guide">
         <div className="grid gap-2 sm:grid-cols-3">
-          <div className="border border-zinc-800 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Variance = 0</p>
-            <p className="mt-1 text-xs text-zinc-500">All transactions are correctly recorded.</p>
+          <div className="rounded-lg border border-gray-200 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-green-600">Variance = 0</p>
+            <p className="mt-1 text-xs text-gray-500">All transactions are correctly recorded.</p>
           </div>
-          <div className="border border-zinc-800 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-red-400">Variance &gt; 0</p>
-            <p className="mt-1 text-xs text-zinc-500">Actual is higher — there is income not yet recorded (e.g. top-up, cash withdrawal).</p>
+          <div className="rounded-lg border border-gray-200 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-red-600">Variance &gt; 0</p>
+            <p className="mt-1 text-xs text-gray-500">Actual is higher — there is income not yet recorded (e.g. top-up, cash withdrawal).</p>
           </div>
-          <div className="border border-zinc-800 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-red-400">Variance &lt; 0</p>
-            <p className="mt-1 text-xs text-zinc-500">Actual is lower — there is an expense not yet recorded.</p>
+          <div className="rounded-lg border border-gray-200 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-red-600">Variance &lt; 0</p>
+            <p className="mt-1 text-xs text-gray-500">Actual is lower — there is an expense not yet recorded.</p>
           </div>
         </div>
       </Card>
@@ -184,7 +184,7 @@ function SummaryCard({ sources, checks }: { sources: DepositSource[]; checks: Re
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-widest text-zinc-500">
+            <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-500">
               <th className="pb-2 text-left font-semibold">Wallet</th>
               <th className="pb-2 text-right font-semibold">POS Balance</th>
               <th className="pb-2 text-right font-semibold">Actual Balance</th>
@@ -192,13 +192,13 @@ function SummaryCard({ sources, checks }: { sources: DepositSource[]; checks: Re
               <th className="pb-2 text-right font-semibold">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800/60">
+          <tbody className="divide-y divide-gray-200/70">
             {rows.map((r) => (
               <tr key={r.name}>
-                <td className="py-2 pr-3 font-medium text-zinc-200">{r.name}</td>
-                <td className="py-2 text-right font-mono tabular-nums text-zinc-400">{formatIDR(r.pos)}</td>
-                <td className="py-2 text-right font-mono tabular-nums text-zinc-200">{formatIDR(r.actual)}</td>
-                <td className={`py-2 text-right font-mono tabular-nums ${r.variance === 0 ? "text-emerald-400" : "font-bold text-red-400"}`}>
+                <td className="py-2 pr-3 font-medium text-gray-800">{r.name}</td>
+                <td className="py-2 text-right font-mono tabular-nums text-gray-600">{formatIDR(r.pos)}</td>
+                <td className="py-2 text-right font-mono tabular-nums text-gray-800">{formatIDR(r.actual)}</td>
+                <td className={`py-2 text-right font-mono tabular-nums ${r.variance === 0 ? "text-green-600" : "font-bold text-red-600"}`}>
                   {r.variance > 0 ? "+" : ""}{formatIDR(r.variance)}
                 </td>
                 <td className="py-2 text-right">
@@ -210,7 +210,7 @@ function SummaryCard({ sources, checks }: { sources: DepositSource[]; checks: Re
         </table>
       </div>
       {anyVariance && (
-        <p className="mt-3 text-xs text-amber-400">
+        <p className="mt-3 text-xs text-amber-600">
           There is a variance in one or more wallets. Check the transaction history or confirm with staff.
         </p>
       )}

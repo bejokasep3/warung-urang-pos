@@ -75,7 +75,7 @@ export default function BranchesPage() {
           </thead>
           <tbody>
             {branches.map((b) => (
-              <tr key={b.id} className="hover:bg-zinc-800/40">
+              <tr key={b.id} className="hover:bg-gray-100/70">
                 <td className={`${tdClass} font-medium`}>{b.name}</td>
                 <td className={`${tdClass} font-mono`}>{b.code}</td>
                 <td className={tdClass}>
@@ -102,10 +102,10 @@ export default function BranchesPage() {
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
             Branch active
           </label>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-gray-500">
             After creating the branch, set its webhook secret in the <strong>Webhook</strong> menu, then set up products & wallets: select this branch in the picker above, add them in the Products & Inventory menu.
           </p>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>

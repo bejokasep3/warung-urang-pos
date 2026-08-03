@@ -124,12 +124,12 @@ export default function OwnerPage() {
     <div className="space-y-5 mx-auto max-w-5xl">
       <div className="flex items-baseline gap-3">
         <h1 className="text-lg font-bold tracking-tight">LAPORAN OWNER</h1>
-        <span className="text-xs font-semibold uppercase tracking-widest text-amber-400">{monthLabel}</span>
+        <span className="text-xs font-semibold uppercase tracking-widest text-amber-600">{monthLabel}</span>
       </div>
 
       {/* ── Kartu per warung (FOKUS UTAMA, di atas) ── */}
       <div>
-        <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+        <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-gray-600">
           Performa per Toko — {monthLabel}
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -140,32 +140,32 @@ export default function OwnerPage() {
               <button
                 key={b.branch_id}
                 onClick={() => handleBranchClick(b)}
-                className={`w-full text-left border p-4 transition-colors hover:border-amber-500/50 hover:bg-zinc-900/70 ${
+                className={`w-full rounded-lg text-left border p-4 transition-colors hover:border-amber-500/50 hover:bg-gray-50 ${
                   isSelected
                     ? "border-amber-500 bg-amber-500/5"
-                    : "border-zinc-800 bg-zinc-900"
+                    : "border-gray-200 bg-white"
                 }`}
               >
                 {/* Header kartu */}
                 <div className="mb-3 flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold leading-tight">{b.branch_name}</p>
-                    <p className="text-[10px] uppercase tracking-widest text-zinc-500">{b.branch_code}</p>
+                    <p className="text-[10px] uppercase tracking-widest text-gray-500">{b.branch_code}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     {isTop && (
-                      <span className="flex items-center gap-1 bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-400">
+                      <span className="flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-600">
                         <TrendingUp size={9} />
                         TERATAS
                       </span>
                     )}
                     {Number(b.active_shift_count) > 0 && (
-                      <span className="bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-emerald-400">
+                      <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-blue-600">
                         {Number(b.active_shift_count)} SHIFT AKTIF
                       </span>
                     )}
                     {Number(b.pending_count) > 0 && (
-                      <span className="bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-amber-400">
+                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600">
                         {Number(b.pending_count)} PENDING
                       </span>
                     )}
@@ -173,16 +173,16 @@ export default function OwnerPage() {
                 </div>
 
                 {/* Angka utama: rata-rata harian */}
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Rata-rata / Hari</p>
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Rata-rata / Hari</p>
                 <p className="mt-0.5 font-mono text-xl font-bold tabular-nums">{formatIDR(avgHarian(b))}</p>
-                <p className="mt-1 text-xs text-emerald-400">
+                <p className="mt-1 text-xs text-blue-600">
                   Bersih bulan ini {formatIDR(Number(b.net_profit))}
                 </p>
 
                 {/* Mini split warung/konter dalam omset */}
-                <div className="mt-2 grid grid-cols-2 gap-x-3 text-[11px] text-zinc-500">
-                  <span>Warung: <span className="text-zinc-300">{formatIDR(Number(b.warung_revenue))}</span></span>
-                  <span>Konter: <span className="text-zinc-300">{formatIDR(Number(b.konter_revenue))}</span></span>
+                <div className="mt-2 grid grid-cols-2 gap-x-3 text-[11px] text-gray-500">
+                  <span>Warung: <span className="text-gray-700">{formatIDR(Number(b.warung_revenue))}</span></span>
+                  <span>Konter: <span className="text-gray-700">{formatIDR(Number(b.konter_revenue))}</span></span>
                 </div>
               </button>
             );
@@ -192,15 +192,15 @@ export default function OwnerPage() {
 
       {/* ── Panel drill-down (muncul saat kartu dipencet) ── */}
       {selectedBranch && (
-        <div className="border border-amber-500/30 bg-zinc-900 p-4">
+        <div className="rounded-lg border border-amber-500/30 bg-white p-4">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="font-bold">{selectedBranch.branch_name}</h2>
-              <p className="text-[10px] uppercase tracking-widest text-zinc-500">Detail 30 hari terakhir</p>
+              <p className="text-[10px] uppercase tracking-widest text-gray-500">Detail 30 hari terakhir</p>
             </div>
             <button
               onClick={() => { setSelectedBranch(null); setDrilldown(null); }}
-              className="p-1 text-zinc-500 hover:text-zinc-200"
+              className="p-1 text-gray-500 hover:text-gray-800"
             >
               <X size={16} />
             </button>
@@ -213,7 +213,7 @@ export default function OwnerPage() {
               {/* Omset penuh */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <StatCard label="Pendapatan bulan ini" value={formatIDR(Number(selectedBranch.revenue))} />
-                <StatCard label="Laba bersih" value={formatIDR(Number(selectedBranch.net_profit))} accent="emerald" />
+                <StatCard label="Laba bersih" value={formatIDR(Number(selectedBranch.net_profit))} accent="blue" />
                 <StatCard label="Saldo dompet" value={formatIDR(Number(selectedBranch.wallet_balance))}
                   warn={Number(selectedBranch.wallet_balance) < LOW_WALLET_THRESHOLD} />
                 <StatCard label="Shift aktif" value={String(Number(selectedBranch.active_shift_count))} />
@@ -221,22 +221,22 @@ export default function OwnerPage() {
 
               {/* Chart cabang */}
               <div>
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">Tren 30 Hari</p>
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-600">Tren 30 Hari</p>
                 <div className="h-40">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={drilldown.series} margin={{ top: 5, right: 5, left: 5, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
-                      <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#a1a1aa" }} stroke="#3f3f46"
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E4E6EB" vertical={false} />
+                      <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#65676B" }} stroke="#DCDFE4"
                         tickFormatter={(d: string) => d.slice(5).replace("-", "/")} />
-                      <YAxis tick={{ fontSize: 10, fill: "#a1a1aa" }} stroke="#3f3f46" width={68}
+                      <YAxis tick={{ fontSize: 10, fill: "#65676B" }} stroke="#DCDFE4" width={68}
                         tickFormatter={(v: number) => v >= 1000 ? `${Math.round(v / 1000)}rb` : String(v)} />
                       <Tooltip
-                        contentStyle={{ backgroundColor: "#18181b", border: "1px solid #3f3f46", color: "#f4f4f5" }}
+                        contentStyle={{ backgroundColor: "#FFFFFF", border: "1px solid #DCDFE4", borderRadius: 8, color: "#050505" }}
                         formatter={(value, name) => [formatIDR(Number(value)), name === "revenue" ? "Pendapatan" : "Bersih"]}
                         labelFormatter={(d) => `Tanggal ${d}`}
                       />
                       <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="transparent" />
-                      <Area type="monotone" dataKey="net_profit" stroke="#10b981" strokeWidth={2} fill="transparent" />
+                      <Area type="monotone" dataKey="net_profit" stroke="#1877F2" strokeWidth={2} fill="transparent" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -245,16 +245,16 @@ export default function OwnerPage() {
               {/* Leaderboard */}
               {drilldown.leaderboard.length > 0 && (
                 <div>
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-600">
                     Ranking Staff — {monthLabel}
                   </p>
-                  <div className="divide-y divide-zinc-800 border border-zinc-800">
+                  <div className="divide-y divide-gray-200 border border-gray-200">
                     {drilldown.leaderboard.map((row, i) => (
                       <div key={row.staff_id} className="flex items-center gap-3 px-3 py-2">
-                        <span className="w-5 text-center text-xs font-bold text-zinc-500">#{i + 1}</span>
+                        <span className="w-5 text-center text-xs font-bold text-gray-500">#{i + 1}</span>
                         <span className="flex-1 text-sm font-medium">{row.display_name}</span>
                         <span className="font-mono text-sm tabular-nums">{formatIDR(Number(row.total_sales))}</span>
-                        <span className="w-14 text-right text-xs text-zinc-500">{Number(row.total_tx)} tx</span>
+                        <span className="w-14 text-right text-xs text-gray-500">{Number(row.total_tx)} tx</span>
                       </div>
                     ))}
                   </div>
@@ -266,14 +266,14 @@ export default function OwnerPage() {
       )}
 
       {/* ── Ringkasan semua warung (di bawah, ringkas) ── */}
-      <div className="border-t border-zinc-800 pt-5">
-        <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
+      <div className="border-t border-gray-200 pt-5">
+        <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-gray-500">
           Ringkasan Semua Warung — {monthLabel}
         </h2>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Pendapatan bulan ini" value={formatIDR(totalRevenue)} />
-          <StatCard label="Laba bersih bulan ini" value={formatIDR(totalProfit)} accent="emerald" />
+          <StatCard label="Laba bersih bulan ini" value={formatIDR(totalProfit)} accent="blue" />
           <StatCard label="Rata-rata omset/hari" value={formatIDR(avgDaily)} />
           <StatCard label="Total transaksi" value={String(totalTx)} sub="bulan ini" />
         </div>
@@ -288,27 +288,27 @@ export default function OwnerPage() {
                     <stop offset="100%" stopColor="#f59e0b" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4E6EB" vertical={false} />
                 <XAxis
                   dataKey="day"
-                  tick={{ fontSize: 10, fill: "#a1a1aa" }}
-                  stroke="#3f3f46"
+                  tick={{ fontSize: 10, fill: "#65676B" }}
+                  stroke="#DCDFE4"
                   tickFormatter={(d: string) => d.slice(5).replace("-", "/")}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fill: "#a1a1aa" }}
-                  stroke="#3f3f46"
+                  tick={{ fontSize: 10, fill: "#65676B" }}
+                  stroke="#DCDFE4"
                   width={68}
                   tickFormatter={(v: number) => v >= 1000 ? `${Math.round(v / 1000)}rb` : String(v)}
                 />
                 <Tooltip
-                  contentStyle={{ backgroundColor: "#18181b", border: "1px solid #3f3f46", color: "#f4f4f5" }}
-                  labelStyle={{ color: "#a1a1aa" }}
+                  contentStyle={{ backgroundColor: "#FFFFFF", border: "1px solid #DCDFE4", borderRadius: 8, color: "#050505" }}
+                  labelStyle={{ color: "#65676B" }}
                   formatter={(value, name) => [formatIDR(Number(value)), name === "revenue" ? "Pendapatan" : "Bersih"]}
                   labelFormatter={(d) => `Tanggal ${d}`}
                 />
                 <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="url(#ownerRev)" />
-                <Area type="monotone" dataKey="net_profit" stroke="#10b981" strokeWidth={2} fill="transparent" />
+                <Area type="monotone" dataKey="net_profit" stroke="#1877F2" strokeWidth={2} fill="transparent" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -318,15 +318,15 @@ export default function OwnerPage() {
           {(["warung", "konter"] as const).map((seg) => {
             const row = seg === "warung" ? warungRow : konterRow;
             return (
-              <div key={seg} className="border border-zinc-800 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
+              <div key={seg} className="rounded-lg border border-gray-200 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
                   {seg === "warung" ? "Warung (kelontong)" : "Konter (digital)"}
                 </p>
                 <p className="mt-1 font-mono text-base font-bold tabular-nums">
                   {formatIDR(Number(row?.revenue ?? 0))}
                 </p>
-                <p className="text-xs text-emerald-400">Bersih {formatIDR(Number(row?.net_profit ?? 0))}</p>
-                <p className="mt-0.5 text-xs text-zinc-500">{Number(row?.tx_count ?? 0)} transaksi</p>
+                <p className="text-xs text-blue-600">Bersih {formatIDR(Number(row?.net_profit ?? 0))}</p>
+                <p className="mt-0.5 text-xs text-gray-500">{Number(row?.tx_count ?? 0)} transaksi</p>
               </div>
             );
           })}
@@ -340,18 +340,18 @@ function StatCard({ label, value, sub, accent, warn }: {
   label: string;
   value: string;
   sub?: string;
-  accent?: "emerald";
+  accent?: "blue";
   warn?: boolean;
 }) {
   return (
-    <div className={`border p-3 ${
-      warn ? "border-red-500/40 bg-red-500/5" : "border-zinc-800 bg-zinc-900"
+    <div className={`rounded-lg border p-3 ${
+      warn ? "border-red-500/40 bg-red-500/5" : "border-gray-200 bg-white"
     }`}>
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">{label}</p>
       <p className={`mt-1 font-mono text-lg font-bold tabular-nums ${
-        warn ? "text-red-400" : accent === "emerald" ? "text-emerald-400" : "text-zinc-100"
+        warn ? "text-red-600" : accent === "blue" ? "text-blue-600" : "text-gray-900"
       }`}>{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-zinc-500">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs text-gray-500">{sub}</p>}
     </div>
   );
 }

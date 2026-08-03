@@ -269,7 +269,7 @@ export default function ProductsPage() {
             </thead>
             <tbody>
               {filtered.map((p) => (
-                <tr key={p.id} className="hover:bg-zinc-800/40">
+                <tr key={p.id} className="hover:bg-gray-100/70">
                   <td className={`${tdClass} font-medium`}>{p.name}</td>
                   <td className={tdClass}>
                     <Badge color={p.type === "digital" ? "blue" : "gray"}>
@@ -311,7 +311,7 @@ export default function ProductsPage() {
                     </Button>
                     <Button
                       variant="ghost"
-                      className="!text-red-400 hover:!text-red-300"
+                      className="!text-red-600 hover:!text-red-700"
                       onClick={() => handleDelete(p)}
                       aria-label="Delete"
                     >
@@ -371,8 +371,8 @@ export default function ProductsPage() {
           )}
 
           {form.type === "digital" && form.pricing_mode === "open_amount" ? (
-            <div className="space-y-2 rounded-none bg-zinc-800/40 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
+            <div className="space-y-2 rounded-lg bg-gray-100/60 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
                 Admin fee per amount range
               </p>
               {tiers.map((t, i) => (
@@ -382,7 +382,7 @@ export default function ProductsPage() {
                     value={t.min}
                     onChange={(e) => setTiers(tiers.map((row, j) => (j === i ? { ...row, min: e.target.value } : row)))}
                   />
-                  <span className="text-zinc-600">—</span>
+                  <span className="text-gray-400">—</span>
                   <Input
                     type="number" min="0" placeholder="To (empty = ∞)"
                     value={t.max}
@@ -396,7 +396,7 @@ export default function ProductsPage() {
                   <button
                     type="button"
                     onClick={() => setTiers(tiers.filter((_, j) => j !== i))}
-                    className="shrink-0 p-1.5 text-zinc-500 hover:text-red-400"
+                    className="shrink-0 p-1.5 text-gray-500 hover:text-red-600"
                     aria-label="Delete tier"
                   >
                     <Trash2 size={14} />
@@ -411,17 +411,17 @@ export default function ProductsPage() {
               >
                 <Plus size={13} /> Add range
               </Button>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-gray-500">
                 Example: 0—100,000 fee 2,000; 100,001—500,000 fee 3,000; 500,001—∞ fee 5,000.
                 Admin fee = profit. Staff just enters the amount in POS.
               </p>
             </div>
           ) : form.type === "digital" && form.pricing_mode === "preset" ? (
-            <div className="space-y-2 rounded-none bg-zinc-800/40 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
+            <div className="space-y-2 rounded-lg bg-gray-100/60 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
                 Fixed options
               </p>
-              <div className="flex gap-2 px-1 text-[10px] uppercase tracking-wider text-zinc-600">
+              <div className="flex gap-2 px-1 text-[10px] uppercase tracking-wider text-gray-400">
                 <span className="w-14">Label</span>
                 <span className="flex-1">Amount</span>
                 <span className="flex-1">Price</span>
@@ -449,7 +449,7 @@ export default function ProductsPage() {
                   <button
                     type="button"
                     onClick={() => setOptions(options.filter((_, j) => j !== i))}
-                    className="shrink-0 p-1.5 text-zinc-500 hover:text-red-400"
+                    className="shrink-0 p-1.5 text-gray-500 hover:text-red-600"
                     aria-label="Delete option"
                   >
                     <Trash2 size={14} />
@@ -464,7 +464,7 @@ export default function ProductsPage() {
               >
                 <Plus size={13} /> Add option
               </Button>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-gray-500">
                 Amount = webhook matching value (e.g. 20000). Cost can be 0 → auto-filled from
                 webhook data; profit = price − cost. Staff just picks the option in POS.
               </p>
@@ -481,7 +481,7 @@ export default function ProductsPage() {
           )}
 
           {form.type === "physical" ? (
-            <div className="space-y-2 rounded-none bg-zinc-800/40 p-3">
+            <div className="space-y-2 rounded-lg bg-gray-100/60 p-3">
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -519,7 +519,7 @@ export default function ProductsPage() {
             Product active (visible in staff POS)
           </label>
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>

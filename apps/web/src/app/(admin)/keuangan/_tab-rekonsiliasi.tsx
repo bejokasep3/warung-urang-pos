@@ -453,11 +453,11 @@ export function TabRekonsiliasi() {
       [`Unmatched rows (${srcName} only)`, unmatchedCount],
       ["POS-only mutations", posOnly.length],
       [],
-      [`Laba bersih (${matchedWithProfit} transaksi matched)`, totalProfit],
+      [`Net profit (${matchedWithProfit} matched transactions)`, totalProfit],
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), "Summary");
 
-    const lineRows = [["Date", "Time", "Type", "Description", "Amount", "Status", "Produk", "Modal", "Laba"]];
+    const lineRows = [["Date", "Time", "Type", "Description", "Amount", "Status", "Product", "Cost", "Profit"]];
     for (const l of computed) {
       const produk = l.items.map((i) => `${i.product_name}${i.qty !== 1 ? ` ×${i.qty}` : ""}`).join(", ");
       const modal = l.items.reduce((s, i) => s + i.unit_cost * i.qty, 0);
@@ -467,7 +467,7 @@ export function TabRekonsiliasi() {
         produk || "", l.items.length > 0 ? String(modal) : "", l.profit != null ? String(l.profit) : "",
       ]);
     }
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lineRows), `Transaksi ${srcName}`.slice(0, 31));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lineRows), `Transactions ${srcName}`.slice(0, 31));
 
     XLSX.writeFile(wb, `rekonsiliasi-${src?.name ?? "dompet"}-${year}-${String(month).padStart(2, "0")}.xlsx`);
   }
@@ -480,17 +480,17 @@ export function TabRekonsiliasi() {
   return (
     <div className="space-y-4">
       {/* Kontrol */}
-      <div className="flex flex-wrap items-center gap-2 border border-zinc-800 bg-zinc-900 px-3 py-2">
-        <span className="text-[10px] uppercase tracking-widest text-zinc-500">Reconciliation</span>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
+        <span className="text-[10px] uppercase tracking-widest text-gray-500">Reconciliation</span>
         <select
           value={sourceId} onChange={(e) => setSourceId(e.target.value)}
-          className="border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+          className="border border-gray-300 bg-gray-50 px-2 py-1.5 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
         >
           {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         <select
           value={month} onChange={(e) => setMonth(Number(e.target.value))}
-          className="border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+          className="border border-gray-300 bg-gray-50 px-2 py-1.5 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
         >
           {MONTHS.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
         </select>
@@ -505,45 +505,45 @@ export function TabRekonsiliasi() {
         </div>
       </div>
 
-      {error && <p className="border border-red-800 bg-red-950/30 px-3 py-2 text-xs text-red-400">{error}</p>}
+      {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
       {loading && <div className="py-6"><Spinner /></div>}
 
       {/* Import */}
-      <div className="border border-zinc-800 bg-zinc-900 p-3 space-y-2">
+      <div className="rounded-lg border border-gray-200 bg-white p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Import Mutations</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-gray-600">Import Mutations</p>
           <div className="flex gap-2">
-            <label className="flex cursor-pointer items-center gap-1 border border-emerald-800 bg-emerald-950/20 px-2 py-1 text-[10px] uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/40">
+            <label className="flex cursor-pointer items-center gap-1 border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] uppercase tracking-wider text-blue-700 hover:bg-blue-100">
               <FileText size={11} /> {parsing ? "Reading…" : "PDF DANA"}
               <input type="file" accept="application/pdf,.pdf" className="hidden" disabled={parsing}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdf(f, parseDanaPdf); e.target.value = ""; }} />
             </label>
-            <label className="flex cursor-pointer items-center gap-1 border border-sky-800 bg-sky-950/20 px-2 py-1 text-[10px] uppercase tracking-wider text-sky-300 hover:bg-sky-950/40">
+            <label className="flex cursor-pointer items-center gap-1 border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] uppercase tracking-wider text-sky-700 hover:bg-sky-100">
               <FileText size={11} /> {parsing ? "Reading…" : "PDF GoPay"}
               <input type="file" accept="application/pdf,.pdf" className="hidden" disabled={parsing}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdf(f, parseGopayPdf); e.target.value = ""; }} />
             </label>
-            <label className="flex cursor-pointer items-center gap-1 border border-zinc-700 px-2 py-1 text-[10px] uppercase tracking-wider text-zinc-300 hover:bg-zinc-800">
+            <label className="flex cursor-pointer items-center gap-1 border border-gray-300 px-2 py-1 text-[10px] uppercase tracking-wider text-gray-700 hover:bg-gray-100">
               <Upload size={11} /> CSV / Excel
               <input type="file" accept=".csv,.xlsx,.xls" className="hidden"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSheet(f); e.target.value = ""; }} />
             </label>
           </div>
         </div>
-        <p className="text-[10px] text-zinc-600">
-          Upload a <span className="text-zinc-400">DANA Activity History PDF</span> or <span className="text-zinc-400">GoPay E-statement</span> — transactions are parsed automatically and can be edited.
-          Or paste manually: <span className="text-zinc-400">date ; amount ; description</span>, <span className="text-red-400">negative</span> amount = money out.
+        <p className="text-[10px] text-gray-400">
+          Upload a <span className="text-gray-600">DANA Activity History PDF</span> or <span className="text-gray-600">GoPay E-statement</span> — transactions are parsed automatically and can be edited.
+          Or paste manually: <span className="text-gray-600">date ; amount ; description</span>, <span className="text-red-600">negative</span> amount = money out.
         </p>
         <textarea
           value={raw} onChange={(e) => setRaw(e.target.value)} rows={3}
           placeholder={"2026-06-01 ; -51400 ; Token PLN\n2026-06-01 ; 100000 ; Terima transfer"}
-          className="w-full border border-zinc-700 bg-zinc-950 px-2 py-1.5 font-mono text-[11px] text-zinc-100 focus:border-emerald-500 focus:outline-none"
+          className="w-full border border-gray-300 bg-gray-50 px-2 py-1.5 font-mono text-[11px] text-gray-900 focus:border-blue-500 focus:outline-none"
         />
         <div className="flex flex-wrap items-end gap-2">
           <LabeledInput label="Opening Balance (optional)" value={opening} onChange={setOpening} />
           <LabeledInput label="Closing Balance (optional)" value={closing} onChange={setClosing} />
           <div className="flex-1 min-w-40">
-            <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Note</label>
+            <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Note</label>
             <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="optional" className="py-1.5 text-xs" />
           </div>
           <Button variant="secondary" onClick={handleParsePaste} disabled={!raw.trim()} className="py-1.5 text-xs">
@@ -554,13 +554,13 @@ export function TabRekonsiliasi() {
 
       {/* Ringkasan */}
       {hasData && (
-        <div className="grid grid-cols-2 gap-px border border-zinc-800 bg-zinc-800 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-100 sm:grid-cols-5">
           <Kpi label={`Net ${srcName}`} value={formatIDR(stmtNet)} />
           <Kpi label="Net POS" value={formatIDR(posNet)} />
           <Kpi label="Net variance" value={`${netDiff > 0 ? "+" : ""}${formatIDR(netDiff)}`} danger={netDiff !== 0} accent={netDiff === 0} />
           <Kpi label="Unmatched" value={`${unmatchedCount} ${srcName} · ${posOnly.length} POS`} danger={unmatchedCount + posOnly.length > 0} accent={unmatchedCount + posOnly.length === 0} />
           <Kpi
-            label={`Laba bersih (${matchedWithProfit} tx)`}
+            label={`Net profit (${matchedWithProfit} tx)`}
             value={matchedWithProfit > 0 ? formatIDR(totalProfit) : "—"}
             accent={matchedWithProfit > 0 && totalProfit > 0}
           />
@@ -579,24 +579,24 @@ export function TabRekonsiliasi() {
               + d.posOnly.reduce((s, m) => s + m.amount, 0);
             const dDiff = dStmtNet - dPosNet;
             return (
-              <div key={d.day} className="border border-zinc-800 bg-zinc-900">
+              <div key={d.day} className="overflow-hidden rounded-lg border border-gray-200 bg-white">
                 {/* Header hari */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/40 px-3 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-100/60 px-3 py-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
                       {d.day === "tanpa-tanggal" ? "No date" : fmtDayLabel(d.day)}
                     </span>
-                    <span className="text-[10px] text-zinc-600">{d.lines.length} rows</span>
+                    <span className="text-[10px] text-gray-400">{d.lines.length} rows</span>
                   </div>
                   <div className="flex items-center gap-3 text-[10px]">
-                    <span className="text-zinc-500">{srcName}: <span className="font-mono tabular-nums text-zinc-300">{formatIDR(dStmtNet)}</span></span>
-                    <span className="text-zinc-500">POS: <span className="font-mono tabular-nums text-zinc-300">{formatIDR(dPosNet)}</span></span>
-                    <span className={`border px-1.5 py-0.5 font-mono font-bold tabular-nums ${dDiff === 0 ? "border-emerald-800 text-emerald-400" : "border-red-900 text-red-400"}`}>
+                    <span className="text-gray-500">{srcName}: <span className="font-mono tabular-nums text-gray-700">{formatIDR(dStmtNet)}</span></span>
+                    <span className="text-gray-500">POS: <span className="font-mono tabular-nums text-gray-700">{formatIDR(dPosNet)}</span></span>
+                    <span className={`rounded border px-1.5 py-0.5 font-mono font-bold tabular-nums ${dDiff === 0 ? "border-green-200 text-green-600" : "border-red-200 text-red-600"}`}>
                       {dDiff === 0 ? "MATCH" : `${dDiff > 0 ? "+" : ""}${formatIDR(dDiff)}`}
                     </span>
                     {d.day !== "tanpa-tanggal" && (
                       <button onClick={() => addLineForDay(d.day)} title="Add row manually"
-                        className="flex items-center gap-0.5 border border-zinc-700 px-1.5 py-0.5 uppercase tracking-wider text-zinc-400 hover:bg-zinc-800">
+                        className="flex items-center gap-0.5 border border-gray-300 px-1.5 py-0.5 uppercase tracking-wider text-gray-600 hover:bg-gray-100">
                         <Plus size={10} /> row
                       </button>
                     )}
@@ -604,7 +604,7 @@ export function TabRekonsiliasi() {
                 </div>
 
                 {/* Baris statement */}
-                <div className="divide-y divide-zinc-800/50">
+                <div className="divide-y divide-gray-200/60">
                   {d.lines.map((l) => (
                     <LineRow
                       key={l.key} line={l}
@@ -617,12 +617,12 @@ export function TabRekonsiliasi() {
                   ))}
                   {/* Mutasi hanya di POS hari ini */}
                   {d.posOnly.map((m) => (
-                    <div key={m.id} className="flex items-center justify-between gap-2 bg-amber-950/10 px-3 py-2">
+                    <div key={m.id} className="flex items-center justify-between gap-2 bg-amber-50 px-3 py-2">
                       <div className="min-w-0">
-                        <p className="truncate text-xs text-amber-200/80">{m.note || m.type}</p>
+                        <p className="truncate text-xs text-amber-800">{m.note || m.type}</p>
                         <p className="text-[10px] text-amber-700/80">POS only · {fmtTime(m.created_at)} · check for possible double-entries</p>
                       </div>
-                      <span className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${m.amount < 0 ? "text-red-400" : "text-emerald-400"}`}>
+                      <span className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${m.amount < 0 ? "text-red-600" : "text-blue-600"}`}>
                         {m.amount > 0 ? "+" : ""}{formatIDR(m.amount)}
                       </span>
                     </div>
@@ -653,16 +653,16 @@ function LineRow({ line, onPatch, onRemove, onToggleIgnore, onApply, applying }:
 }) {
   const status = line.match_status;
   const tone =
-    status === "matched" ? "border-l-emerald-700" :
-    status === "ignored" ? "border-l-zinc-700" : "border-l-red-700";
+    status === "matched" ? "border-l-green-600" :
+    status === "ignored" ? "border-l-gray-400" : "border-l-red-700";
   return (
     <div className={`border-l-2 ${tone} ${line.ignored ? "opacity-50" : ""}`}>
       <div className="flex flex-wrap items-center gap-2 px-3 py-1.5">
-        <span className="w-10 shrink-0 font-mono text-[10px] text-zinc-600">{fmtTime(line.occurred_at)}</span>
+        <span className="w-10 shrink-0 font-mono text-[10px] text-gray-400">{fmtTime(line.occurred_at)}</span>
         <select
           value={line.kind}
           onChange={(e) => onPatch({ kind: e.target.value as DanaKind })}
-          className="shrink-0 border border-zinc-800 bg-zinc-950 px-1 py-1 text-[11px] text-zinc-300 focus:border-emerald-500 focus:outline-none"
+          className="shrink-0 border border-gray-200 bg-gray-50 px-1 py-1 text-[11px] text-gray-700 focus:border-blue-500 focus:outline-none"
         >
           {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
         </select>
@@ -670,56 +670,56 @@ function LineRow({ line, onPatch, onRemove, onToggleIgnore, onApply, applying }:
           value={line.description}
           onChange={(e) => onPatch({ description: e.target.value })}
           placeholder="description"
-          className="min-w-0 flex-1 border border-transparent bg-transparent px-1 py-1 text-xs text-zinc-300 focus:border-zinc-700 focus:bg-zinc-950 focus:outline-none"
+          className="min-w-0 flex-1 border border-transparent bg-transparent px-1 py-1 text-xs text-gray-700 focus:border-gray-400 focus:bg-white focus:outline-none"
         />
         <input
           value={String(line.amount)}
           inputMode="numeric"
           onChange={(e) => { const n = parseNum(e.target.value); onPatch({ amount: isNaN(n) ? 0 : n }); }}
-          className={`w-28 shrink-0 border border-zinc-800 bg-zinc-950 px-1 py-1 text-right font-mono text-xs tabular-nums focus:border-emerald-500 focus:outline-none ${line.amount < 0 ? "text-red-400" : "text-emerald-400"}`}
+          className={`w-28 shrink-0 border border-gray-200 bg-gray-50 px-1 py-1 text-right font-mono text-xs tabular-nums focus:border-blue-500 focus:outline-none ${line.amount < 0 ? "text-red-600" : "text-blue-600"}`}
         />
         <div className="flex shrink-0 items-center gap-1">
           {status === "unmatched" && !line.ignored && line.occurred_at && (
             <button onClick={onApply} disabled={applying} title="Apply to POS (backdated balance correction)"
-              className="flex items-center gap-0.5 border border-emerald-800 bg-emerald-950/30 px-1.5 py-1 text-[10px] uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/60 disabled:opacity-40">
+              className="flex items-center gap-0.5 border border-blue-200 bg-blue-50 px-1.5 py-1 text-[10px] uppercase tracking-wider text-blue-700 hover:bg-blue-100 disabled:opacity-40">
               <ArrowRightToLine size={11} /> {applying ? "…" : "Apply"}
             </button>
           )}
           {status === "matched" && (
-            <span className="px-1 text-[10px] uppercase tracking-wider text-emerald-600">matched</span>
+            <span className="px-1 text-[10px] uppercase tracking-wider text-green-600">matched</span>
           )}
           <button onClick={onToggleIgnore} title={line.ignored ? "Enable" : "Ignore"}
-            className="border border-zinc-800 p-1 text-zinc-500 hover:text-zinc-200">
+            className="border border-gray-200 p-1 text-gray-500 hover:text-gray-800">
             {line.ignored ? <Eye size={12} /> : <EyeOff size={12} />}
           </button>
           <button onClick={onRemove} title="Remove row"
-            className="border border-zinc-800 p-1 text-zinc-500 hover:text-red-400">
+            className="border border-gray-200 p-1 text-gray-500 hover:text-red-600">
             <Trash2 size={12} />
           </button>
         </div>
       </div>
       {/* Detail produk + laba — hanya tampil jika matched dan ada data */}
       {status === "matched" && line.items.length > 0 && (
-        <div className="mx-3 mb-1.5 border border-zinc-800/60 bg-zinc-950/60 px-2 py-1.5">
+        <div className="mx-3 mb-1.5 border border-gray-200/70 bg-gray-100/80 px-2 py-1.5">
           {line.items.map((item, i) => {
             const itemProfit = (item.unit_price - item.unit_cost) * item.qty;
             return (
               <div key={i} className="flex items-center justify-between gap-2 text-[10px]">
-                <span className="truncate text-zinc-400">{item.product_name}{item.qty !== 1 ? ` ×${item.qty}` : ""}</span>
+                <span className="truncate text-gray-600">{item.product_name}{item.qty !== 1 ? ` ×${item.qty}` : ""}</span>
                 <div className="flex shrink-0 items-center gap-3 font-mono tabular-nums">
-                  <span className="text-zinc-600">modal {formatIDR(item.unit_cost * item.qty)}</span>
-                  <span className="text-zinc-500">jual {formatIDR(item.unit_price * item.qty)}</span>
-                  <span className={itemProfit >= 0 ? "text-emerald-400" : "text-red-400"}>
-                    laba {itemProfit >= 0 ? "+" : ""}{formatIDR(itemProfit)}
+                  <span className="text-gray-400">cost {formatIDR(item.unit_cost * item.qty)}</span>
+                  <span className="text-gray-500">price {formatIDR(item.unit_price * item.qty)}</span>
+                  <span className={itemProfit >= 0 ? "text-blue-600" : "text-red-600"}>
+                    profit {itemProfit >= 0 ? "+" : ""}{formatIDR(itemProfit)}
                   </span>
                 </div>
               </div>
             );
           })}
           {line.profit != null && line.items.length > 1 && (
-            <div className="mt-1 flex justify-end border-t border-zinc-800 pt-1">
-              <span className="font-mono text-[10px] font-bold tabular-nums text-emerald-300">
-                Total laba: {line.profit >= 0 ? "+" : ""}{formatIDR(line.profit)}
+            <div className="mt-1 flex justify-end border-t border-gray-200 pt-1">
+              <span className="font-mono text-[10px] font-bold tabular-nums text-blue-700">
+                Total profit: {line.profit >= 0 ? "+" : ""}{formatIDR(line.profit)}
               </span>
             </div>
           )}
@@ -732,7 +732,7 @@ function LineRow({ line, onPatch, onRemove, onToggleIgnore, onApply, applying }:
 function LabeledInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className="min-w-32">
-      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">{label}</label>
+      <label className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">{label}</label>
       <Input type="text" inputMode="numeric" placeholder="0" value={value} onChange={(e) => onChange(e.target.value)}
         className="py-1.5 text-right text-xs font-mono tabular-nums" />
     </div>
@@ -741,9 +741,9 @@ function LabeledInput({ label, value, onChange }: { label: string; value: string
 
 function Kpi({ label, value, accent, danger }: { label: string; value: string; accent?: boolean; danger?: boolean }) {
   return (
-    <div className="bg-zinc-900 p-3">
-      <p className="text-[10px] uppercase tracking-widest text-zinc-500">{label}</p>
-      <p className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${danger ? "text-red-400" : accent ? "text-emerald-400" : "text-zinc-100"}`}>{value}</p>
+    <div className="bg-white p-3">
+      <p className="text-[10px] uppercase tracking-widest text-gray-500">{label}</p>
+      <p className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${danger ? "text-red-600" : accent ? "text-blue-600" : "text-gray-900"}`}>{value}</p>
     </div>
   );
 }

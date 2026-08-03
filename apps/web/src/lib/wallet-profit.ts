@@ -35,7 +35,7 @@ export const KIND_LABEL: Record<ProductKind, string> = {
   transfer: "Transfer",
   topup: "Top Up",
   tarik: "Tarik Tunai",
-  ignore: "Bukan penjualan",
+  ignore: "Not a sale",
 };
 
 // Hasil analisis 1 baris.
@@ -127,12 +127,12 @@ export function computeProfit(
     const opts = kind === "pulsa" ? data.pulsa : data.token;
     const opt = nearestOption(opts, cost);
     if (!opt) {
-      return { kind, extraCost, profit: null, matchLabel: "nominal tak dikenal", nominal: cost };
+      return { kind, extraCost, profit: null, matchLabel: "unknown amount", nominal: cost };
     }
     return {
       kind, extraCost,
       profit: opt.price - cost,
-      matchLabel: `${KIND_LABEL[kind]} ${opt.label} · jual ${opt.price.toLocaleString("id-ID")} − modal ${cost.toLocaleString("id-ID")}`,
+      matchLabel: `${KIND_LABEL[kind]} ${opt.label} · price ${opt.price.toLocaleString("en-US")} − cost ${cost.toLocaleString("en-US")}`,
       nominal: opt.amount,
     };
   }
@@ -142,7 +142,7 @@ export function computeProfit(
       : kind === "topup" ? data.topupTiers : data.tarikTiers;
     const fee = feeFor(tiers, cost);
     const profit = fee - extraCost;
-    const extraNote = extraCost > 0 ? ` − admin ${extraCost.toLocaleString("id-ID")}` : "";
+    const extraNote = extraCost > 0 ? ` − admin ${extraCost.toLocaleString("en-US")}` : "";
     return {
       kind, extraCost, profit,
       matchLabel: `${KIND_LABEL[kind]} · fee ${fee.toLocaleString("id-ID")}${extraNote}`,

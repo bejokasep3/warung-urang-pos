@@ -159,20 +159,20 @@ export default function InventoryPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-lg font-bold">Inventory</h1>
-        <Link href="/keuangan" className="text-[10px] uppercase tracking-widest text-emerald-600 hover:text-emerald-400">
+        <Link href="/keuangan" className="text-[10px] uppercase tracking-widest text-blue-600 hover:text-blue-700 hover:underline">
           Wallet reconciliation → Finance
         </Link>
       </div>
 
-      <div className="flex border-b border-zinc-800">
+      <div className="flex border-b border-gray-200">
         {(["stok", "batch"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors ${
               tab === t
-                ? "border-b-2 border-emerald-500 text-emerald-400"
-                : "text-zinc-500 hover:text-zinc-300"
+                ? "border-b-2 border-blue-500 text-blue-600"
+                : "text-gray-500 hover:text-gray-700"
             }`}
           >
             {t === "stok" ? "Stock & Wallet" : "Restock (Batch)"}
@@ -193,13 +193,13 @@ export default function InventoryPage() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {sources.map((s) => (
-              <div key={s.id} className="rounded-none border border-zinc-800 p-3">
+              <div key={s.id} className="rounded-lg border border-gray-200 p-3">
                 <div className="flex items-center gap-2">
-                  <Wallet size={15} className="text-emerald-400" />
+                  <Wallet size={15} className="text-blue-600" />
                   <p className="flex-1 text-sm font-semibold">{s.name}</p>
                   {!s.is_active && <Badge color="red">Inactive</Badge>}
                 </div>
-                <p className={`mt-1 text-lg font-bold ${Number(s.balance) < 0 ? "text-red-400" : ""}`}>
+                <p className={`mt-1 font-mono text-lg font-bold tabular-nums ${Number(s.balance) < 0 ? "text-red-600" : ""}`}>
                   {formatIDR(Number(s.balance))}
                 </p>
                 <div className="mt-2 flex gap-2">
@@ -238,7 +238,7 @@ export default function InventoryPage() {
               {physical.map((p) => {
                 const qty = p.stock_qty === null ? null : Number(p.stock_qty);
                 return (
-                  <tr key={p.id} className="hover:bg-zinc-800/40">
+                  <tr key={p.id} className="hover:bg-gray-100/70">
                     <td className={`${tdClass} font-medium`}>{p.name}</td>
                     <td className={tdClass}>{p.category ?? "—"}</td>
                     <td className={tdClass}>
@@ -285,10 +285,10 @@ export default function InventoryPage() {
               onChange={(e) => stockEdit && setStockEdit({ ...stockEdit, value: e.target.value })}
             />
           </Field>
-          <p className="text-[11px] text-amber-500/80">
+          <p className="text-[11px] text-amber-600/80">
             Quick manual correction. To add stock with a new restock cost, use the <strong>Restock (Batch)</strong> tab for accurate COGS.
           </p>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setStockEdit(null)}>Cancel</Button>
             <Button type="submit" disabled={saving}>Save</Button>
@@ -325,7 +325,7 @@ export default function InventoryPage() {
               onChange={(e) => topup && setTopup({ ...topup, note: e.target.value })}
             />
           </Field>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setTopup(null)}>Cancel</Button>
             <Button type="submit" disabled={saving}>Save</Button>
@@ -338,34 +338,34 @@ export default function InventoryPage() {
         title={`History: ${historySource?.name ?? ""}`}
         onClose={() => setHistorySource(null)}
       >
-        {error && <p className="mb-3 text-xs text-red-400">{error}</p>}
+        {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
         {!mutations ? (
           <Spinner />
         ) : mutations.length === 0 ? (
           <EmptyState message="No mutations yet" />
         ) : (
-          <div className="divide-y divide-zinc-800">
+          <div className="divide-y divide-gray-200">
             {mutations.map((m) => (
               <div key={m.id} className="flex items-center justify-between py-2 text-sm">
                 <div>
                   <p className="font-medium">{MUTATION_LABELS[m.type] ?? m.type}</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-gray-500">
                     {new Date(m.created_at).toLocaleString("en-US")}
                     {m.note ? ` · ${m.note}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className={`font-semibold ${Number(m.amount) < 0 ? "text-red-400" : "text-emerald-400"}`}>
+                  <span className={`font-semibold ${Number(m.amount) < 0 ? "text-red-600" : "text-blue-600"}`}>
                     {Number(m.amount) > 0 ? "+" : ""}{formatIDR(Number(m.amount))}
                   </span>
                   {m.transaction_id ? (
-                    <span className="text-[10px] text-zinc-600" title="Mutations from cashier transactions cannot be deleted directly.">
+                    <span className="text-[10px] text-gray-400" title="Mutations from cashier transactions cannot be deleted directly.">
                       Locked
                     </span>
                   ) : (
                     <Button
                       variant="ghost"
-                      className="text-[11px] !text-red-500 hover:!bg-red-500/10 px-1 py-0.5 h-auto rounded-none"
+                      className="text-[11px] !text-red-500 hover:!bg-red-500/10 px-1 py-0.5 h-auto rounded-lg"
                       onClick={() => handleDeleteMutation(m)}
                       disabled={saving}
                     >
@@ -387,7 +387,7 @@ export default function InventoryPage() {
           <Field label="Opening balance (Rp)">
             <Input type="number" min="0" value={newSourceBalance} onChange={(e) => setNewSourceBalance(e.target.value)} />
           </Field>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setNewSourceOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>Save</Button>

@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
 }
 
-/* Tema gelap konsisten — hitam pekat dengan aksen emerald */
+/* Tema terang biru-putih (2026-07) — aksen biru #1877F2, font Inter */
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  background: #09090b;
-  color: #f4f4f5;
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background: #f0f2f5;
+  color: #050505;
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
 }
 
 ::selection {
-  background: rgba(16, 185, 129, 0.35);
+  background: rgba(24, 119, 242, 0.25);
 }

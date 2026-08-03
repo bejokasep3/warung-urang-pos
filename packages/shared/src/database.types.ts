@@ -299,6 +299,185 @@ export type Database = {
           },
         ]
       }
+      digiflazz_markup_rules: {
+        Row: {
+          created_at: string
+          id: string
+          markup: number
+          max_price: number | null
+          min_price: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          markup: number
+          max_price?: number | null
+          min_price?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          markup?: number
+          max_price?: number | null
+          min_price?: number
+        }
+        Relationships: []
+      }
+      digiflazz_orders: {
+        Row: {
+          attempt: number
+          branch_id: string
+          buyer_sku_code: string
+          created_at: string
+          customer_no: string
+          id: string
+          message: string | null
+          price: number | null
+          raw: Json | null
+          rc: string | null
+          ref_id: string
+          sell_price: number
+          shift_id: string | null
+          sn: string | null
+          staff_id: string | null
+          status: string
+          transaction_id: string
+          updated_at: string
+        }
+        Insert: {
+          attempt?: number
+          branch_id: string
+          buyer_sku_code: string
+          created_at?: string
+          customer_no: string
+          id?: string
+          message?: string | null
+          price?: number | null
+          raw?: Json | null
+          rc?: string | null
+          ref_id: string
+          sell_price: number
+          shift_id?: string | null
+          sn?: string | null
+          staff_id?: string | null
+          status?: string
+          transaction_id: string
+          updated_at?: string
+        }
+        Update: {
+          attempt?: number
+          branch_id?: string
+          buyer_sku_code?: string
+          created_at?: string
+          customer_no?: string
+          id?: string
+          message?: string | null
+          price?: number | null
+          raw?: Json | null
+          rc?: string | null
+          ref_id?: string
+          sell_price?: number
+          shift_id?: string | null
+          sn?: string | null
+          staff_id?: string | null
+          status?: string
+          transaction_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "digiflazz_orders_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "digiflazz_orders_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "digiflazz_orders_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "digiflazz_orders_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      digiflazz_products: {
+        Row: {
+          brand: string
+          buyer_product_status: boolean
+          buyer_sku_code: string
+          category: string
+          description: string | null
+          end_cut_off: string | null
+          is_enabled: boolean
+          multi: boolean
+          price: number
+          product_name: string
+          sell_price_override: number | null
+          seller_name: string | null
+          seller_product_status: boolean
+          start_cut_off: string | null
+          stock: number | null
+          synced_at: string
+          type: string
+          unlimited_stock: boolean
+        }
+        Insert: {
+          brand?: string
+          buyer_product_status?: boolean
+          buyer_sku_code: string
+          category?: string
+          description?: string | null
+          end_cut_off?: string | null
+          is_enabled?: boolean
+          multi?: boolean
+          price?: number
+          product_name: string
+          sell_price_override?: number | null
+          seller_name?: string | null
+          seller_product_status?: boolean
+          start_cut_off?: string | null
+          stock?: number | null
+          synced_at?: string
+          type?: string
+          unlimited_stock?: boolean
+        }
+        Update: {
+          brand?: string
+          buyer_product_status?: boolean
+          buyer_sku_code?: string
+          category?: string
+          description?: string | null
+          end_cut_off?: string | null
+          is_enabled?: boolean
+          multi?: boolean
+          price?: number
+          product_name?: string
+          sell_price_override?: number | null
+          seller_name?: string | null
+          seller_product_status?: boolean
+          start_cut_off?: string | null
+          stock?: number | null
+          synced_at?: string
+          type?: string
+          unlimited_stock?: boolean
+        }
+        Relationships: []
+      }
       fee_tiers: {
         Row: {
           created_at: string
@@ -330,6 +509,50 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      konter_contacts: {
+        Row: {
+          branch_id: string
+          brand: string | null
+          category: string
+          created_at: string
+          customer_no: string
+          id: string
+          label: string | null
+          last_used_at: string
+          use_count: number
+        }
+        Insert: {
+          branch_id: string
+          brand?: string | null
+          category: string
+          created_at?: string
+          customer_no: string
+          id?: string
+          label?: string | null
+          last_used_at?: string
+          use_count?: number
+        }
+        Update: {
+          branch_id?: string
+          brand?: string | null
+          category?: string
+          created_at?: string
+          customer_no?: string
+          id?: string
+          label?: string | null
+          last_used_at?: string
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "konter_contacts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
             referencedColumns: ["id"]
           },
         ]
@@ -1141,7 +1364,30 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      digiflazz_products_priced: {
+        Row: {
+          brand: string
+          buyer_product_status: boolean
+          buyer_sku_code: string
+          category: string
+          description: string | null
+          end_cut_off: string | null
+          is_enabled: boolean
+          multi: boolean
+          price: number
+          product_name: string
+          sell_price: number
+          sell_price_override: number | null
+          seller_name: string | null
+          seller_product_status: boolean
+          start_cut_off: string | null
+          stock: number | null
+          synced_at: string
+          type: string
+          unlimited_stock: boolean
+        }
+        Relationships: []
+      }
     }
     Functions: {
       _apply_item_stock: { Args: { p_item_id: string }; Returns: undefined }
@@ -1334,6 +1580,20 @@ export type Database = {
           status: Database["public"]["Enums"]["shift_status"]
         }
       }
+      create_digiflazz_sale: {
+        Args: {
+          p_buyer_sku_code: string
+          p_customer_no: string
+          p_est_cost: number
+          p_payment: Database["public"]["Enums"]["payment_method"]
+          p_product_name: string
+          p_ref_id: string
+          p_retry_transaction_id?: string
+          p_sell_price: number
+          p_staff_id: string
+        }
+        Returns: Json
+      }
       create_sale: {
         Args: {
           p_amount?: number
@@ -1364,6 +1624,7 @@ export type Database = {
         }
       }
       current_branch: { Args: Record<PropertyKey, never>; Returns: string }
+      digiflazz_saldo: { Args: Record<PropertyKey, never>; Returns: Json }
       delete_manual_mutation: {
         Args: { p_mutation_id: string }
         Returns: undefined
@@ -1589,6 +1850,24 @@ export type Database = {
           updated_at: string
         }[]
       }
+      void_digiflazz_transaction: {
+        Args: { p_tx_id: string }
+        Returns: {
+          branch_id: string | null
+          created_at: string
+          customer_ref: string | null
+          id: string
+          note: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"]
+          segment: string
+          shift_id: string | null
+          source: Database["public"]["Enums"]["tx_source"]
+          source_id: string | null
+          staff_id: string | null
+          status: Database["public"]["Enums"]["tx_status"]
+          total: number
+        }
+      }
       void_transaction: {
         Args: { p_tx_id: string }
         Returns: {
@@ -1615,7 +1894,7 @@ export type Database = {
       pricing_mode: "fixed" | "open_amount" | "preset"
       product_type: "physical" | "digital"
       shift_status: "active" | "closed"
-      tx_source: "manual" | "webhook"
+      tx_source: "manual" | "webhook" | "digiflazz"
       tx_status: "confirmed" | "pending_review" | "voided"
       user_role: "admin" | "staff" | "owner"
       webhook_event_status: "matched" | "unmatched" | "ignored"
@@ -1752,7 +2031,7 @@ export const Constants = {
       pricing_mode: ["fixed", "open_amount", "preset"],
       product_type: ["physical", "digital"],
       shift_status: ["active", "closed"],
-      tx_source: ["manual", "webhook"],
+      tx_source: ["manual", "webhook", "digiflazz"],
       tx_status: ["confirmed", "pending_review", "voided"],
       user_role: ["admin", "staff", "owner"],
       webhook_event_status: ["matched", "unmatched", "ignored"],

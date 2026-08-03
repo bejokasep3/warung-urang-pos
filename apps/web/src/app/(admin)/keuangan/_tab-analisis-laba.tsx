@@ -34,12 +34,12 @@ function jktDay(iso: string) {
 }
 function fmtTime(iso: string | null) {
   if (!iso) return "--:--";
-  return new Date(iso).toLocaleTimeString("id-ID", {
+  return new Date(iso).toLocaleTimeString("en-US", {
     hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
   });
 }
 function fmtDayLabel(day: string) {
-  return new Date(`${day}T00:00:00+07:00`).toLocaleDateString("id-ID", {
+  return new Date(`${day}T00:00:00+07:00`).toLocaleDateString("en-US", {
     weekday: "short", day: "2-digit", month: "short",
   }).toUpperCase();
 }
@@ -73,12 +73,12 @@ export function TabAnalisisLaba() {
   }, [ready, branchId]);
 
   async function handlePdf(file: File, which: WalletApp, parse: (buf: ArrayBuffer) => Promise<ParsedLine[]>) {
-    if (!data) { setError("Setting produk belum termuat."); return; }
+    if (!data) { setError("Product settings not loaded yet."); return; }
     setError(""); setParsing(true); setRows([]); setRange(null); setApp(which);
     try {
       const buf = await file.arrayBuffer();
       const parsed = await parse(buf);
-      if (parsed.length === 0) { setError("Tidak ada transaksi di PDF ini."); return; }
+      if (parsed.length === 0) { setError("No transactions found in this PDF."); return; }
 
       const days = parsed.map((l) => (l.occurred_at ? jktDay(l.occurred_at) : null)).filter(Boolean) as string[];
       if (days.length) {
@@ -100,7 +100,7 @@ export function TabAnalisisLaba() {
       });
       setRows(next);
     } catch (e) {
-      setError("Gagal membaca PDF: " + (e as Error).message);
+      setError("Failed to read PDF: " + (e as Error).message);
     } finally {
       setParsing(false);
     }
@@ -145,47 +145,47 @@ export function TabAnalisisLaba() {
   }, [counted]);
 
   if (!ready) return <Spinner />;
-  if (!branchId) return <EmptyState message="Pilih cabang terlebih dahulu." />;
+  if (!branchId) return <EmptyState message="Please select a branch first." />;
 
   const hasData = rows.length > 0;
 
   return (
     <div className="space-y-4">
       {/* Kontrol */}
-      <div className="flex flex-wrap items-center gap-2 border border-zinc-800 bg-zinc-900 px-3 py-2">
-        <span className="text-[10px] uppercase tracking-widest text-zinc-500">Analisis Laba</span>
-        <span className="text-[10px] text-zinc-600">Baca mutasi PDF → tentukan produk → hitung laba (tanpa data POS)</span>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
+        <span className="text-[10px] uppercase tracking-widest text-gray-500">Profit Analysis</span>
+        <span className="text-[10px] text-gray-400">Read PDF mutations → assign products → compute profit (no POS data)</span>
         <div className="ml-auto flex gap-2">
-          <label className="flex cursor-pointer items-center gap-1 border border-emerald-800 bg-emerald-950/20 px-2 py-1 text-[10px] uppercase tracking-wider text-emerald-300 hover:bg-emerald-950/40">
-            <FileText size={11} /> {parsing ? "Membaca…" : "PDF DANA"}
+          <label className="flex cursor-pointer items-center gap-1 border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] uppercase tracking-wider text-blue-700 hover:bg-blue-100">
+            <FileText size={11} /> {parsing ? "Reading…" : "PDF DANA"}
             <input type="file" accept="application/pdf,.pdf" className="hidden" disabled={parsing || !data}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdf(f, "dana", parseDanaPdf); e.target.value = ""; }} />
           </label>
-          <label className="flex cursor-pointer items-center gap-1 border border-sky-800 bg-sky-950/20 px-2 py-1 text-[10px] uppercase tracking-wider text-sky-300 hover:bg-sky-950/40">
-            <FileText size={11} /> {parsing ? "Membaca…" : "PDF GoPay"}
+          <label className="flex cursor-pointer items-center gap-1 border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] uppercase tracking-wider text-sky-700 hover:bg-sky-100">
+            <FileText size={11} /> {parsing ? "Reading…" : "PDF GoPay"}
             <input type="file" accept="application/pdf,.pdf" className="hidden" disabled={parsing || !data}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handlePdf(f, "gopay", parseGopayPdf); e.target.value = ""; }} />
           </label>
         </div>
       </div>
 
-      {error && <p className="border border-red-800 bg-red-950/30 px-3 py-2 text-xs text-red-400">{error}</p>}
+      {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
       {parsing && <div className="py-6"><Spinner /></div>}
 
       {range && (
-        <p className="text-[10px] text-zinc-500">
-          {app?.toUpperCase()} · Rentang PDF: <span className="text-zinc-300">{range.from}</span> s/d <span className="text-zinc-300">{range.to}</span>
-          {" · "}{rows.length} baris · {counted.length} penjualan · {ignoredCount} diabaikan
+        <p className="text-[10px] text-gray-500">
+          {app?.toUpperCase()} · PDF range: <span className="text-gray-700">{range.from}</span> to <span className="text-gray-700">{range.to}</span>
+          {" · "}{rows.length} rows · {counted.length} sales · {ignoredCount} ignored
         </p>
       )}
 
       {/* KPI */}
       {hasData && (
-        <div className="grid grid-cols-2 gap-px border border-zinc-800 bg-zinc-800 sm:grid-cols-4">
-          <Kpi label="Total penjualan" value={`${counted.length} tx`} />
-          <Kpi label="Diabaikan" value={`${ignoredCount} baris`} />
-          <Kpi label="Rincian" value={kindBreakdown(byKind)} small />
-          <Kpi label="Total laba bersih" value={formatIDR(totalProfit)} accent={totalProfit > 0} />
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-100 sm:grid-cols-4">
+          <Kpi label="Total sales" value={`${counted.length} tx`} />
+          <Kpi label="Ignored" value={`${ignoredCount} rows`} />
+          <Kpi label="Breakdown" value={kindBreakdown(byKind)} small />
+          <Kpi label="Total net profit" value={formatIDR(totalProfit)} accent={totalProfit > 0} />
         </div>
       )}
 
@@ -197,19 +197,19 @@ export function TabAnalisisLaba() {
               .filter((r) => r.kind !== "ignore" && r.profit != null)
               .reduce((s, r) => s + (r.profit ?? 0), 0);
             return (
-              <div key={day} className="border border-zinc-800 bg-zinc-900">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/40 px-3 py-2">
+              <div key={day} className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-100/60 px-3 py-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                      {day === "tanpa-tanggal" ? "Tanpa Tanggal" : fmtDayLabel(day)}
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
+                      {day === "tanpa-tanggal" ? "No date" : fmtDayLabel(day)}
                     </span>
-                    <span className="text-[10px] text-zinc-600">{dayRows.length} transaksi</span>
+                    <span className="text-[10px] text-gray-400">{dayRows.length} transactions</span>
                   </div>
-                  <span className="flex items-center gap-1 font-mono text-xs font-bold tabular-nums text-emerald-400">
+                  <span className="flex items-center gap-1 font-mono text-xs font-bold tabular-nums text-blue-600">
                     <TrendingUp size={10} /> {formatIDR(dayProfit)}
                   </span>
                 </div>
-                <div className="divide-y divide-zinc-800/50">
+                <div className="divide-y divide-gray-200/60">
                   {dayRows.map((r) => (
                     <AnalysisRow key={r.key} row={r} onChangeKind={(k) => changeKind(r.key, k)} />
                   ))}
@@ -221,7 +221,7 @@ export function TabAnalisisLaba() {
       )}
 
       {!hasData && !parsing && (
-        <EmptyState message="Upload PDF mutasi DANA atau GoPay — tiap transaksi otomatis ditentukan produknya & dihitung labanya." />
+        <EmptyState message="Upload a DANA or GoPay mutation PDF — each transaction is auto-assigned a product and its profit is computed." />
       )}
     </div>
   );
@@ -231,37 +231,37 @@ export function TabAnalisisLaba() {
 
 function AnalysisRow({ row, onChangeKind }: { row: Row; onChangeKind: (k: ProductKind) => void }) {
   const ignored = row.kind === "ignore";
-  const tone = ignored ? "border-l-zinc-700" : "border-l-emerald-700";
+  const tone = ignored ? "border-l-gray-400" : "border-l-green-600";
   return (
     <div className={`border-l-2 ${tone} ${ignored ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-        <span className="w-10 shrink-0 font-mono text-[10px] text-zinc-600">{fmtTime(row.occurred_at)}</span>
+        <span className="w-10 shrink-0 font-mono text-[10px] text-gray-400">{fmtTime(row.occurred_at)}</span>
         {/* Dropdown pilih produk */}
         <select
           value={row.kind}
           onChange={(e) => onChangeKind(e.target.value as ProductKind)}
-          className="shrink-0 border border-zinc-800 bg-zinc-950 px-1 py-1 text-[11px] text-zinc-300 focus:border-emerald-500 focus:outline-none"
+          className="shrink-0 border border-gray-200 bg-gray-50 px-1 py-1 text-[11px] text-gray-700 focus:border-blue-500 focus:outline-none"
         >
           {KIND_ORDER.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
         {/* Keterangan detail (lengkap, termasuk nama tujuan GoPay) */}
-        <span className="min-w-0 flex-1 truncate text-xs text-zinc-300" title={row.description}>{row.description}</span>
-        <span className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${row.amount < 0 ? "text-red-400" : "text-emerald-400"}`}>
+        <span className="min-w-0 flex-1 truncate text-xs text-gray-700" title={row.description}>{row.description}</span>
+        <span className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${row.amount < 0 ? "text-red-600" : "text-blue-600"}`}>
           {row.amount > 0 ? "+" : ""}{formatIDR(row.amount)}
         </span>
         {/* Laba */}
         {!ignored && row.profit != null ? (
-          <span className={`w-24 shrink-0 text-right font-mono text-xs font-bold tabular-nums ${row.profit >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+          <span className={`w-24 shrink-0 text-right font-mono text-xs font-bold tabular-nums ${row.profit >= 0 ? "text-blue-600" : "text-red-600"}`}>
             {row.profit >= 0 ? "+" : ""}{formatIDR(row.profit)}
           </span>
         ) : (
-          <span className="w-24 shrink-0 text-right font-mono text-[10px] text-zinc-600">
+          <span className="w-24 shrink-0 text-right font-mono text-[10px] text-gray-400">
             {ignored ? "—" : "?"}
           </span>
         )}
       </div>
       {!ignored && (
-        <p className="px-3 pb-1.5 pl-[52px] text-[10px] text-zinc-600">{row.matchLabel}</p>
+        <p className="px-3 pb-1.5 pl-[52px] text-[10px] text-gray-400">{row.matchLabel}</p>
       )}
     </div>
   );
@@ -269,9 +269,9 @@ function AnalysisRow({ row, onChangeKind }: { row: Row; onChangeKind: (k: Produc
 
 function Kpi({ label, value, accent, small }: { label: string; value: string; accent?: boolean; small?: boolean }) {
   return (
-    <div className="bg-zinc-900 p-3">
-      <p className="text-[10px] uppercase tracking-widest text-zinc-500">{label}</p>
-      <p className={`mt-0.5 font-mono font-bold tabular-nums ${small ? "text-[10px] leading-relaxed" : "text-sm"} ${accent ? "text-emerald-400" : "text-zinc-100"}`}>
+    <div className="bg-white p-3">
+      <p className="text-[10px] uppercase tracking-widest text-gray-500">{label}</p>
+      <p className={`mt-0.5 font-mono font-bold tabular-nums ${small ? "text-[10px] leading-relaxed" : "text-sm"} ${accent ? "text-blue-600" : "text-gray-900"}`}>
         {value}
       </p>
     </div>

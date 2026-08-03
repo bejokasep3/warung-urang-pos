@@ -8,7 +8,7 @@ import { formatIDR, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@pos-kita/
 import { supabase } from "@/lib/supabase";
 import { Card, Badge, Spinner, EmptyState, Lightbox, StatCard } from "@/components/ui";
 import { useBranch } from "@/lib/branch";
-import { TrendingUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { TrendingUp, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 
 type RevenueRow = { day: string; revenue: number; net_profit: number; tx_count: number };
 type SegRow = { segment: string; revenue: number; net_profit: number; tx_count: number };
@@ -117,7 +117,7 @@ export default function DashboardPage() {
   const { branchId, isSuper, ready } = useBranch();
   const [scope, setScope] = useState<"global" | "branch">("branch");
   const [days, setDays] = useState(14);
-  const [periodMode, setPeriodMode] = useState<"rolling" | "month">("rolling");
+  const [periodMode, setPeriodMode] = useState<"rolling" | "month">("month");
   const [monthAnchor, setMonthAnchor] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -353,6 +353,7 @@ export default function DashboardPage() {
         />
       ) : (
         <BranchView
+          branchId={branchId ?? undefined}
           periodLabel={periodLabel}
           periodDays={periodDays}
           series={series}
@@ -446,11 +447,97 @@ function SegmentSplit({ title, warungRow, konterRow }: {
   );
 }
 
+/* ── Staff Leaderboard with Month/Overall toggle ─────────────────────────── */
+function StaffLeaderboard({ periodLabel, branchId }: { periodLabel: string; branchId?: string }) {
+  const [lbMode, setLbMode] = useState<"month" | "overall">("month");
+  const [rows, setRows] = useState<LeaderboardRow[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const loadLb = useCallback(async () => {
+    setLoading(true);
+    const sb = supabase();
+    const now = new Date();
+    let from: Date;
+    let to: Date;
+    if (lbMode === "month") {
+      from = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      to = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0, 0);
+    } else {
+      from = new Date(2020, 0, 1);
+      to = new Date(now.getFullYear() + 1, 0, 1);
+    }
+    const params: { p_from: string; p_to: string; p_branch_id?: string } = {
+      p_from: from.toISOString(),
+      p_to: to.toISOString(),
+    };
+    if (branchId) params.p_branch_id = branchId;
+    const { data } = await sb.rpc("shift_leaderboard", params);
+    setRows((data as LeaderboardRow[]) ?? []);
+    setLoading(false);
+  }, [lbMode, branchId]);
+
+  useEffect(() => { loadLb(); }, [loadLb]);
+
+  const now = new Date();
+  const monthLabel = `${MONTHS_EN[now.getMonth()]} ${now.getFullYear()}`;
+  const titleSuffix = branchId ? "" : " (All Branches)";
+
+  return (
+    <Card>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Trophy size={16} className="text-amber-500" />
+          <h3 className="text-sm font-bold text-gray-800">
+            Staff Leaderboard{titleSuffix}
+          </h3>
+        </div>
+        <div className="flex gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5">
+          <button
+            onClick={() => setLbMode("month")}
+            className={`px-2.5 py-1 text-xs font-medium transition-colors ${
+              lbMode === "month" ? "bg-amber-500 text-white" : "text-gray-600 hover:bg-gray-100"
+            }`}
+          >
+            {monthLabel}
+          </button>
+          <button
+            onClick={() => setLbMode("overall")}
+            className={`px-2.5 py-1 text-xs font-medium transition-colors ${
+              lbMode === "overall" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100"
+            }`}
+          >
+            Overall
+          </button>
+        </div>
+      </div>
+      {loading ? (
+        <div className="flex justify-center py-6"><Spinner /></div>
+      ) : rows.length === 0 ? (
+        <EmptyState message="No shift data yet" />
+      ) : (
+        <div className="divide-y divide-gray-200">
+          {rows.slice(0, 10).map((row, i) => (
+            <div key={row.staff_id} className="flex items-center gap-3 py-2">
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                i === 0 ? "bg-amber-500 text-white" : i === 1 ? "bg-gray-300 text-gray-700" : i === 2 ? "bg-amber-700/70 text-white" : "bg-gray-100 text-gray-500"
+              }`}>{i + 1}</span>
+              <span className="flex-1 text-sm font-medium text-gray-800">{row.display_name}</span>
+              <span className="font-mono text-sm font-semibold tabular-nums text-blue-600">{formatIDR(Number(row.total_sales))}</span>
+              <span className="w-14 text-right text-xs text-gray-500">{Number(row.total_tx)} tx</span>
+              <span className="w-16 text-right text-xs text-gray-500">{Number(row.shift_count)} shift</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 /* ── Komponen mode Global ─────────────────────────────────────────────────── */
 function GlobalView({
-  periodLabel, periodDays, series, segments, overview, warungStats, globalShifts, leaderboard,
+  periodLabel, periodDays, series, segments, overview, warungStats, globalShifts,
   pendingCount, todayRow, totalRevenue, totalProfit,
-  photoView, setPhotoView,
+  setPhotoView,
 }: {
   periodLabel: string;
   periodDays: number;
@@ -659,31 +746,17 @@ function GlobalView({
         </Card>
       </div>
 
-      {/* Leaderboard global */}
-      {leaderboard.length > 0 && (
-        <Card title={`Staff Leaderboard — ${periodLabel} (All Branches)`}>
-          <div className="divide-y divide-zinc-800">
-            {leaderboard.slice(0, 10).map((row, i) => (
-              <div key={row.staff_id} className="flex items-center gap-3 py-2">
-                <span className="w-5 text-center text-xs font-bold text-zinc-500">#{i + 1}</span>
-                <span className="flex-1 text-sm font-medium">{row.display_name}</span>
-                <span className="font-mono text-sm tabular-nums">{formatIDR(Number(row.total_sales))}</span>
-                <span className="w-14 text-right text-xs text-zinc-500">{Number(row.total_tx)} tx</span>
-                <span className="w-16 text-right text-xs text-zinc-500">{Number(row.shift_count)} shift</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      <StaffLeaderboard periodLabel={periodLabel} />
     </div>
   );
 }
 
 /* ── Komponen mode Per Cabang ─────────────────────────────────────────────── */
 function BranchView({
-  periodLabel, periodDays, series, segments, shifts, recent, pendingCount,
-  todayRow, totalRevenue, totalProfit, photoView, setPhotoView,
+  branchId, periodLabel, periodDays, series, segments, shifts, recent, pendingCount,
+  todayRow, totalRevenue, totalProfit, photoView, setPhotoView, forceTick,
 }: {
+  branchId: string | undefined;
   periodLabel: string;
   periodDays: number;
   series: RevenueRow[];

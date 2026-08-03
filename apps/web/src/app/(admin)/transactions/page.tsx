@@ -204,10 +204,10 @@ export default function TransactionsPage() {
         <Card title={`Needs Review (${pending.length})`} className="border-amber-500/40">
           <div className="space-y-2">
             {pending.map((tx) => (
-              <div key={tx.id} className="flex flex-wrap items-center justify-between gap-2 rounded-none bg-amber-500/10 p-3">
+              <div key={tx.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/10 p-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">{tx.note ?? "(no description)"}</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-gray-500">
                     {new Date(tx.created_at).toLocaleString("en-US")} · {formatIDR(Number(tx.total))}
                     {tx.source_wallet && ` · ${tx.source_wallet.name}`}
                     {tx.customer_ref && ` · ${tx.customer_ref}`}
@@ -272,10 +272,10 @@ export default function TransactionsPage() {
             </Select>
           </Field>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
-          <span>{txs?.length ?? 0} transactions · total confirmed <b>{formatIDR(totalShown)}</b></span>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+          <span>{txs?.length ?? 0} transactions · total confirmed <b className="font-mono tabular-nums">{formatIDR(totalShown)}</b></span>
           {productStats && (
-            <span className="text-sky-400">
+            <span className="text-sky-600">
               {products.find((p) => p.id === productFilter)?.name ?? "This product"}:{" "}
               <b>{productStats.qty} sold</b> · revenue <b>{formatIDR(productStats.omset)}</b>
             </span>
@@ -289,7 +289,7 @@ export default function TransactionsPage() {
         <Card><EmptyState message="No transactions for this filter" /></Card>
       ) : (
         <Card className="!p-0">
-          <div className="divide-y divide-zinc-800">
+          <div className="divide-y divide-gray-200">
             {txs.map((tx) => {
               const badge = STATUS_BADGE[tx.status];
               return (
@@ -300,7 +300,7 @@ export default function TransactionsPage() {
                         ? tx.transaction_items.map((i) => `${i.product_name} ×${Number(i.qty)}`).join(", ")
                         : tx.note ?? "(no items)"}
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-gray-500">
                       {new Date(tx.created_at).toLocaleString("en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                       {" · "}{tx.profiles?.display_name ?? (tx.source === "webhook" ? "Webhook" : "—")}
                       {tx.source_wallet && ` · ${tx.source_wallet.name}`}
@@ -308,12 +308,12 @@ export default function TransactionsPage() {
                       {tx.source === "webhook" && " · auto"}
                     </p>
                     {tx.customer_ref && (
-                      <p className="font-mono text-xs text-sky-400/80">ref: {tx.customer_ref}</p>
+                      <p className="font-mono text-xs text-sky-600/80">ref: {tx.customer_ref}</p>
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge color={badge.color}>{badge.label}</Badge>
-                    <span className="w-24 text-right text-sm font-semibold">{formatIDR(Number(tx.total))}</span>
+                    <span className="w-24 text-right font-mono text-sm font-semibold tabular-nums">{formatIDR(Number(tx.total))}</span>
                     {tx.status === "pending_review" && tx.source === "webhook" ? (
                       <>
                         <Button
@@ -331,7 +331,7 @@ export default function TransactionsPage() {
                         </Button>
                         <Button
                           variant="ghost"
-                          className="!px-2 text-xs !text-red-400 hover:!text-red-300"
+                          className="!px-2 text-xs !text-red-600 hover:!text-red-700"
                           onClick={() => handleDelete(tx)}
                           title="Delete permanently"
                         >
@@ -339,7 +339,7 @@ export default function TransactionsPage() {
                         </Button>
                       </>
                     ) : tx.status !== "voided" ? (
-                      <Button variant="ghost" className="!px-2 text-xs !text-red-400 hover:!text-red-300" onClick={() => handleVoid(tx)}>
+                      <Button variant="ghost" className="!px-2 text-xs !text-red-600 hover:!text-red-700" onClick={() => handleVoid(tx)}>
                         Void
                       </Button>
                     ) : null}
@@ -353,8 +353,8 @@ export default function TransactionsPage() {
 
       <Modal open={depositTx !== null} title="Add to Wallet Balance" onClose={() => setDepositTx(null)}>
         <div className="space-y-3">
-          <div className="rounded-none bg-zinc-800/40 p-3 text-sm">
-            <p className="text-xs uppercase tracking-widest text-zinc-500">NOTIFICATION CONTENT</p>
+          <div className="rounded-lg bg-gray-100/60 p-3 text-sm">
+            <p className="text-xs uppercase tracking-widest text-gray-500">NOTIFICATION CONTENT</p>
             <p className="mt-1">{depositTx?.note ?? "—"}</p>
           </div>
           <Field label="WALLET">
@@ -384,10 +384,10 @@ export default function TransactionsPage() {
               placeholder="e.g. Top-up from owner"
             />
           </Field>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-gray-500">
             Wallet balance will increase. This notification will be <b>voided</b> and not counted as revenue.
           </p>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setDepositTx(null)}>Cancel</Button>
             <Button onClick={handleDeposit} disabled={saving || !depositSourceId}>
@@ -399,8 +399,8 @@ export default function TransactionsPage() {
 
       <Modal open={assignTx !== null} title="Categorise Transaction" onClose={() => setAssignTx(null)}>
         <div className="space-y-3">
-          <div className="rounded-none bg-zinc-800/40 p-3 text-sm">
-            <p className="text-xs text-zinc-500">Notification content:</p>
+          <div className="rounded-lg bg-gray-100/60 p-3 text-sm">
+            <p className="text-xs text-gray-500">Notification content:</p>
             <p className="mt-1">{assignTx?.note ?? "—"}</p>
             <p className="mt-1 font-semibold">{formatIDR(Number(assignTx?.total ?? 0))}</p>
           </div>
@@ -425,12 +425,12 @@ export default function TransactionsPage() {
                   <option key={o.id} value={o.id}>{o.label} ({formatIDR(Number(o.price))})</option>
                 ))}
               </Select>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-gray-500">
                 Cost is taken from the amount parsed from the webhook; profit = price − cost.
               </p>
             </Field>
           ) : assignProduct?.pricing_mode === "open_amount" ? (
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-gray-500">
               Admin fee (profit) is automatically calculated from the transaction amount based on this product&apos;s fee tiers.
             </p>
           ) : (
@@ -438,7 +438,7 @@ export default function TransactionsPage() {
               <Input type="number" min="1" value={assignQty} onChange={(e) => setAssignQty(e.target.value)} />
             </Field>
           )}
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setAssignTx(null)}>Cancel</Button>
             <Button onClick={handleAssign} disabled={saving || !assignProductId}>

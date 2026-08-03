@@ -51,15 +51,15 @@ export default function LoginPage() {
     <main className="flex flex-1 items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2">
-          <div className="flex h-12 w-12 items-center justify-center rounded-none bg-emerald-600 text-white shadow-lg shadow-emerald-600/40">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-600 text-white shadow-lg shadow-blue-600/30">
             <Store size={24} />
           </div>
           <h1 className="text-xl font-bold tracking-tight">{APP_NAME}</h1>
-          <p className="text-sm text-zinc-400">Masuk sebagai admin / owner</p>
+          <p className="text-sm text-gray-600">Masuk sebagai admin / owner</p>
         </div>
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-none border border-zinc-800 bg-zinc-900 p-6"
+          className="space-y-4 rounded-lg border border-gray-200 bg-white p-6"
         >
           <Field label="Username">
             <Input
@@ -75,14 +75,17 @@ export default function LoginPage() {
             <Input
               type="password"
               inputMode="numeric"
+              minLength={6}
               maxLength={6}
+              pattern="\d{6}"
+              title="PIN 6 digit angka"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
               placeholder="••••••"
               required
             />
           </Field>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <Button type="submit" disabled={loading} className="w-full">
             {loading ? "Memeriksa..." : "Masuk"}
           </Button>

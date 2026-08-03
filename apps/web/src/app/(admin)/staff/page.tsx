@@ -319,7 +319,7 @@ export default function StaffPage() {
           </thead>
           <tbody>
             {profiles.map((p) => (
-              <tr key={p.id} className="hover:bg-zinc-800/40">
+              <tr key={p.id} className="hover:bg-gray-100/70">
                 <td className={`${tdClass} font-mono`}>{p.username}</td>
                 <td className={`${tdClass} font-medium`}>{p.display_name}</td>
                 <td className={tdClass}>
@@ -349,7 +349,7 @@ export default function StaffPage() {
                 key={p.days}
                 onClick={() => setRankDays(p.days)}
                 className={`px-2 py-1 text-xs font-medium transition-colors ${
-                  rankDays === p.days ? "bg-emerald-600 text-white" : "text-zinc-400 hover:bg-zinc-800"
+                  rankDays === p.days ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
                 {p.label}
@@ -377,12 +377,12 @@ export default function StaffPage() {
             </thead>
             <tbody>
               {leaderboard.map((row, i) => (
-                <tr key={row.staff_id} className="hover:bg-zinc-800/40">
+                <tr key={row.staff_id} className="hover:bg-gray-100/70">
                   <td className={tdClass}>
-                    {i === 0 ? <Trophy size={15} className="text-amber-500" /> : i + 1}
+                    {i === 0 ? <Trophy size={15} className="text-amber-600" /> : i + 1}
                   </td>
                   <td className={`${tdClass} font-medium`}>{row.display_name}</td>
-                  <td className={`${tdClass} font-semibold`}>{formatIDR(Number(row.total_sales))}</td>
+                  <td className={`${tdClass} font-mono font-semibold tabular-nums`}>{formatIDR(Number(row.total_sales))}</td>
                   <td className={tdClass}>{row.total_tx}</td>
                   <td className={tdClass}>{row.shift_count}</td>
                   <td className={tdClass}>{formatMinutes(Number(row.total_minutes))}</td>
@@ -400,14 +400,14 @@ export default function StaffPage() {
           <div className="flex items-center gap-1">
             <button
               onClick={() => setSelectedDate((d) => addDays(d, -1))}
-              className="border border-zinc-700 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors"
+              className="rounded-lg border border-gray-300 p-1.5 text-gray-600 hover:bg-gray-100 hover:text-gray-800 transition-colors"
               aria-label="Previous day"
             >
               <ChevronLeft size={14} />
             </button>
             <button
               onClick={() => dateInputRef.current?.showPicker?.()}
-              className="border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
+              className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 transition-colors"
             >
               {new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-US", {
                 weekday: "short", day: "2-digit", month: "short", year: "numeric",
@@ -423,7 +423,7 @@ export default function StaffPage() {
             <button
               onClick={() => setSelectedDate((d) => addDays(d, 1))}
               disabled={isToday}
-              className="border border-zinc-700 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+              className="rounded-lg border border-gray-300 p-1.5 text-gray-600 hover:bg-gray-100 hover:text-gray-800 transition-colors disabled:cursor-not-allowed disabled:opacity-30"
               aria-label="Next day"
             >
               <ChevronRight size={14} />
@@ -431,7 +431,7 @@ export default function StaffPage() {
             {!isToday && (
               <button
                 onClick={() => setSelectedDate(todayStr())}
-                className="border border-zinc-700 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-500 hover:bg-emerald-500/10 transition-colors"
+                className="rounded-lg border border-gray-300 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-600 hover:bg-blue-500/10 transition-colors"
               >
                 Today
               </button>
@@ -451,15 +451,15 @@ export default function StaffPage() {
               return (
                 <button
                   key={s.id}
-                  className="flex w-full items-start gap-3 border border-zinc-800 p-3 text-left transition-colors hover:border-zinc-700 hover:bg-zinc-800/20"
+                  className="flex w-full items-start gap-3 rounded-lg border border-gray-200 p-3 text-left transition-colors hover:border-gray-400 hover:bg-gray-100/60"
                   onClick={() => handleOpenShiftDetail(s)}
                 >
                   {/* Foto absen */}
                   {s.photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.photoUrl} alt="Attendance" className="h-12 w-12 shrink-0 border border-zinc-700 object-cover" />
+                    <img src={s.photoUrl} alt="Attendance" className="h-12 w-12 shrink-0 border border-gray-300 object-cover" />
                   ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-zinc-800 bg-zinc-800 text-[10px] text-zinc-600">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-gray-200 bg-gray-100 text-[10px] text-gray-400">
                       —
                     </div>
                   )}
@@ -467,12 +467,12 @@ export default function StaffPage() {
                   {/* Info shift */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-emerald-400 text-sm">{staffName}</p>
+                      <p className="font-semibold text-blue-600 text-sm">{staffName}</p>
                       <Badge color={isActive ? "green" : "gray"}>
                         {isActive ? "Active" : "Ended"}
                       </Badge>
                     </div>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-gray-500">
                       {new Date(s.started_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                       {" — "}
                       {s.ended_at
@@ -480,7 +480,7 @@ export default function StaffPage() {
                         : "now"}
                     </p>
                     {s.status === "closed" && (
-                      <div className="mt-1 flex gap-3 text-[11px] text-zinc-500">
+                      <div className="mt-1 flex gap-3 text-[11px] text-gray-500">
                         <CashSummary
                           label="Konter"
                           variance={s.cash_variance === null ? null : Number(s.cash_variance)}
@@ -542,7 +542,7 @@ export default function StaffPage() {
               Account active (can log in)
             </label>
           )}
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
@@ -577,7 +577,7 @@ export default function StaffPage() {
               <Input type="number" value={editExpenseWarung} onChange={(e) => setEditExpenseWarung(e.target.value)} required />
             </Field>
           </div>
-          {editShiftError && <p className="text-sm text-red-400">{editShiftError}</p>}
+          {editShiftError && <p className="text-sm text-red-600">{editShiftError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setEditShift(null)}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
@@ -604,14 +604,14 @@ export default function StaffPage() {
 function CashSummary({ label, variance, strict = false }: {
   label: string; variance: number | null; strict?: boolean;
 }) {
-  if (variance === null) return <span className="text-zinc-600">{label}: —</span>;
+  if (variance === null) return <span className="text-gray-400">{label}: —</span>;
   const isExact = variance === 0;
   const color = strict
-    ? (isExact ? "text-emerald-500" : "text-red-400")
-    : (isExact ? "text-emerald-500" : variance > 0 ? "text-amber-400" : "text-red-400");
+    ? (isExact ? "text-green-600" : "text-red-600")
+    : (isExact ? "text-green-600" : variance > 0 ? "text-amber-600" : "text-red-600");
   return (
     <span>
-      <span className="text-zinc-500">{label}:</span>{" "}
+      <span className="text-gray-500">{label}:</span>{" "}
       <span className={color}>
         {isExact ? "✓" : `${variance > 0 ? "+" : ""}${formatIDR(variance)}`}
       </span>

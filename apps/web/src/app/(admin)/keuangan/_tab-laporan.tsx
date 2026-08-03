@@ -151,13 +151,13 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
   return (
     <div className="space-y-4">
       {/* Kontrol bar */}
-      <div className="flex flex-wrap items-center gap-2 border border-zinc-800 bg-zinc-900 px-3 py-2">
-        <span className="text-[10px] uppercase tracking-widest text-zinc-500">Report</span>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
+        <span className="text-[10px] uppercase tracking-widest text-gray-500">Report</span>
         <div className="ml-1 flex items-center gap-1">
           <select
             value={month}
             onChange={e => setMonth(Number(e.target.value))}
-            className="border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+            className="border border-gray-300 bg-gray-50 px-2 py-1.5 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
           >
             {MONTHS.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
           </select>
@@ -167,15 +167,15 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
             className="w-20 py-1.5 text-xs"
           />
         </div>
-        <div className="mx-1 h-4 w-px bg-zinc-700" />
+        <div className="mx-1 h-4 w-px bg-gray-200" />
         <div className="flex items-center gap-1">
-          <span className="text-[10px] text-zinc-500">Margin</span>
+          <span className="text-[10px] text-gray-500">Margin</span>
           <Input
             type="number" value={marginPct} min={0} max={100} step={0.5}
             onChange={e => onMarginChange(Number(e.target.value))}
             className="w-16 py-1.5 text-xs"
           />
-          <span className="text-xs text-zinc-500">%</span>
+          <span className="text-xs text-gray-500">%</span>
           <Button variant="secondary" onClick={handleSaveMargin} disabled={savingMargin} className="py-1.5 text-xs">
             <Save size={12} />
             {marginSaved ? "Saved" : "Save"}
@@ -189,14 +189,14 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
         </div>
       </div>
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-red-600">{error}</p>}
       {loading && <div className="py-6"><Spinner /></div>}
 
       {!loading && rows && (
         <>
           {/* KPI */}
-          <div className="grid grid-cols-1 gap-px border border-zinc-800 bg-zinc-800 sm:grid-cols-3">
-            <div className="flex flex-col gap-2 border-l-2 border-l-amber-700 bg-zinc-900 p-3">
+          <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-100 sm:grid-cols-3">
+            <div className="flex flex-col gap-2 border-l-2 border-l-amber-700 bg-white p-3">
               <p className="text-[10px] font-bold uppercase tracking-widest text-amber-700">Warung</p>
               <div className="grid grid-cols-3 gap-2">
                 <LKpi label="Revenue" value={formatIDR(totalWarungOmset)} sub={`avg ${formatIDR(avgHarian)}/day`} />
@@ -204,16 +204,16 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                 <LKpi label="Expenses" value={formatIDR(totalWarungExpense)} muted />
               </div>
             </div>
-            <div className="flex flex-col gap-2 border-l-2 border-l-emerald-700 bg-zinc-900 p-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-700">Konter</p>
+            <div className="flex flex-col gap-2 border-l-2 border-l-blue-700 bg-white p-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-blue-700">Konter</p>
               <div className="grid grid-cols-3 gap-2">
                 <LKpi label="Revenue" value={formatIDR(totalKonterOmset)} sub={`${totalKonterTx} tx`} />
                 <LKpi label="Net" value={formatIDR(totalKonterLaba)} accent />
                 <LKpi label="Expenses" value={formatIDR(totalKonterExpense)} muted />
               </div>
             </div>
-            <div className="flex flex-col gap-2 border-l-2 border-l-zinc-600 bg-zinc-900 p-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-600">Combined</p>
+            <div className="flex flex-col gap-2 border-l-2 border-l-gray-500 bg-white p-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Combined</p>
               <div className="grid grid-cols-3 gap-2">
                 <LKpi label="Total Profit" value={formatIDR(totalLaba)} accent large />
                 <LKpi label="Total Withdrawn" value={formatIDR(totalSetoran)} sub={totalSetoran > 0 ? "taken out" : "none yet"} />
@@ -227,35 +227,35 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
               {/* KARTU WARUNG — cash book */}
-              <div className="border border-zinc-800 bg-zinc-900">
-                <div className="flex items-center border-b border-amber-900/40 bg-amber-950/20 px-4 py-3">
-                  <h2 className="text-[10px] font-bold uppercase tracking-widest text-amber-400">Warung — Grocery</h2>
-                  <span className="ml-2 text-[10px] text-zinc-600">Cash flow (from shifts)</span>
+              <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+                <div className="flex items-center border-b border-amber-200/60 bg-amber-50 px-4 py-3">
+                  <h2 className="text-[10px] font-bold uppercase tracking-widest text-amber-600">Warung — Grocery</h2>
+                  <span className="ml-2 text-[10px] text-gray-400">Cash flow (from shifts)</span>
                 </div>
                 {warungCashBook.length > 0 && (
-                  <div className="border-b border-zinc-800 p-3 space-y-1">
+                  <div className="border-b border-gray-200 p-3 space-y-1">
                     <BKRow label="OPENING BALANCE" value={warungCashOpeningBulan} highlight="neutral" />
                     <BKRow label="Income (Revenue)" value={totalWarungIn} highlight="plus" />
                     <BKRow label="− Expenses" value={totalWarungOut} highlight="minus" />
-                    <div className="mt-1 border-t border-zinc-700 pt-1.5 flex items-center justify-between">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-300">= Closing Balance</span>
-                      <span className="tabular-nums text-sm font-bold text-amber-300">{formatIDR(warungCashClosingBulan ?? 0)}</span>
+                    <div className="mt-1 border-t border-gray-300 pt-1.5 flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-gray-700">= Closing Balance</span>
+                      <span className="tabular-nums text-sm font-bold text-amber-700">{formatIDR(warungCashClosingBulan ?? 0)}</span>
                     </div>
-                    <p className="text-[10px] text-zinc-600 pt-0.5">Warung profit (margin {marginPct}%) → see Total Profit strip below.</p>
+                    <p className="text-[10px] text-gray-400 pt-0.5">Warung profit (margin {marginPct}%) → see Total Profit strip below.</p>
                   </div>
                 )}
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-widest text-zinc-500 bg-zinc-950">
+                      <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-500 bg-gray-50">
                         <LTh>DATE</LTh><LTh right>OPENING</LTh><LTh right>INCOME (REVENUE)</LTh><LTh right>EXPENSES</LTh><LTh right>CLOSING</LTh>
                       </tr>
                     </thead>
                     <tbody>
                       {warungCashWeekCalcs.map(wk => (
                         <React.Fragment key={wk.wi}>
-                          <tr className="bg-zinc-800/40">
-                            <td colSpan={5} className="py-1 pl-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+                          <tr className="bg-gray-100/60">
+                            <td colSpan={5} className="py-1 pl-3 text-[10px] font-semibold uppercase tracking-widest text-gray-600">
                               M{wk.wi + 1} ({WEEK_RANGES[wk.wi]})
                             </td>
                           </tr>
@@ -263,8 +263,8 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                             const dn = dayNum(r.day);
                             const active = r.cash_in > 0 || r.cash_out > 0;
                             return (
-                              <tr key={r.day} className={`border-b border-zinc-800/30 ${active ? "hover:bg-zinc-800/20" : "opacity-20"}`}>
-                                <td className="py-1 pl-3 tabular-nums text-zinc-500">{dn}</td>
+                              <tr key={r.day} className={`border-b border-gray-200/50 ${active ? "hover:bg-gray-100/60" : "opacity-40"}`}>
+                                <td className="py-1 pl-3 tabular-nums text-gray-500">{dn}</td>
                                 <LTd muted>{formatIDR(r.opening)}</LTd>
                                 <LTd accent>{active && r.cash_in > 0 ? formatIDR(r.cash_in) : <Em />}</LTd>
                                 <LTd warn>{active && r.cash_out > 0 ? formatIDR(r.cash_out) : <Em />}</LTd>
@@ -273,8 +273,8 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                             );
                           })}
                           {wk.rows.length > 0 && (
-                            <tr className="border-b border-zinc-700 bg-zinc-900/80">
-                              <td className="py-1 pl-3 text-[10px] uppercase tracking-wider text-zinc-500">SUM</td>
+                            <tr className="border-b border-gray-300 bg-white/80">
+                              <td className="py-1 pl-3 text-[10px] uppercase tracking-wider text-gray-500">SUM</td>
                               <LTd muted small>{formatIDR(wk.opening)}</LTd>
                               <LTd accent small>{wk.cash_in > 0 ? formatIDR(wk.cash_in) : "—"}</LTd>
                               <LTd warn small>{wk.cash_out > 0 ? formatIDR(wk.cash_out) : "—"}</LTd>
@@ -284,9 +284,9 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                         </React.Fragment>
                       ))}
                     </tbody>
-                    <tfoot className="border-t-2 border-zinc-700 bg-zinc-950">
+                    <tfoot className="border-t-2 border-gray-300 bg-gray-50">
                       <tr>
-                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-zinc-400">TOTAL</td>
+                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-gray-600">TOTAL</td>
                         <LTd muted small>{formatIDR(warungCashOpeningBulan)}</LTd>
                         <LTd accent small>{formatIDR(totalWarungIn)}</LTd>
                         <LTd warn small>{formatIDR(totalWarungOut)}</LTd>
@@ -295,7 +295,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                       <tr>
                         <td className="pb-2 pl-3 text-[10px] uppercase tracking-wider text-amber-700">Warung Profit {marginPct}%</td>
                         <td /><td /><td />
-                        <td className="pb-2 pr-2 text-right tabular-nums font-semibold text-amber-400">{formatIDR(labaWarung)}</td>
+                        <td className="pb-2 pr-2 text-right tabular-nums font-semibold text-amber-600">{formatIDR(labaWarung)}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -303,13 +303,13 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
               </div>
 
               {/* KARTU KONTER */}
-              <div className="border border-zinc-800 bg-zinc-900">
-                <div className="flex items-center border-b border-emerald-900/40 bg-emerald-950/20 px-4 py-3">
-                  <h2 className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Konter — Digital</h2>
-                  <span className="ml-2 text-[10px] text-zinc-600">Cash flow (from shifts)</span>
+              <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+                <div className="flex items-center border-b border-blue-200/60 bg-blue-50 px-4 py-3">
+                  <h2 className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Konter — Digital</h2>
+                  <span className="ml-2 text-[10px] text-gray-400">Cash flow (from shifts)</span>
                 </div>
                 {cashBook.length > 0 && (
-                  <div className="border-b border-zinc-800 p-3 space-y-1">
+                  <div className="border-b border-gray-200 p-3 space-y-1">
                     <BKRow label="TOTAL REVENUE" value={totalKonterIn} highlight="plus" />
                     <BKRow label="− TOTAL EXPENSES" value={totalKonterOut} highlight="minus" />
                     <BKRow label="TOTAL PROFIT" value={totalKonterLaba} highlight="plus" />
@@ -318,7 +318,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-widest text-zinc-500 bg-zinc-950">
+                      <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-500 bg-gray-50">
                         <LTh>DATE</LTh><LTh right>REVENUE</LTh><LTh right>EXPENSES</LTh><LTh right>PROFIT</LTh>
                       </tr>
                     </thead>
@@ -327,8 +327,8 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                         const wkLaba = wk.rows.reduce((s, r) => s + r.opening, 0);
                         return (
                           <React.Fragment key={wk.wi}>
-                            <tr className="bg-zinc-800/40">
-                              <td colSpan={4} className="py-1 pl-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+                            <tr className="bg-gray-100/60">
+                              <td colSpan={4} className="py-1 pl-3 text-[10px] font-semibold uppercase tracking-widest text-gray-600">
                                 M{wk.wi + 1} ({WEEK_RANGES[wk.wi]})
                               </td>
                             </tr>
@@ -336,8 +336,8 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                               const dn = dayNum(r.day);
                               const active = r.cash_in > 0 || r.cash_out > 0 || r.opening > 0;
                               return (
-                                <tr key={r.day} className={`border-b border-zinc-800/30 ${active ? "hover:bg-zinc-800/20" : "opacity-20"}`}>
-                                  <td className="py-1 pl-3 tabular-nums text-zinc-500">{dn}</td>
+                                <tr key={r.day} className={`border-b border-gray-200/50 ${active ? "hover:bg-gray-100/60" : "opacity-40"}`}>
+                                  <td className="py-1 pl-3 tabular-nums text-gray-500">{dn}</td>
                                   <LTd accent>{active && r.cash_in > 0 ? formatIDR(r.cash_in) : <Em />}</LTd>
                                   <LTd warn>{active && r.cash_out > 0 ? formatIDR(r.cash_out) : <Em />}</LTd>
                                   <LTd accent>{active && r.opening > 0 ? formatIDR(r.opening) : <Em />}</LTd>
@@ -345,8 +345,8 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                               );
                             })}
                             {wk.rows.length > 0 && (
-                              <tr className="border-b border-zinc-700 bg-zinc-900/80">
-                                <td className="py-1 pl-3 text-[10px] uppercase tracking-wider text-zinc-500">SUM</td>
+                              <tr className="border-b border-gray-300 bg-white/80">
+                                <td className="py-1 pl-3 text-[10px] uppercase tracking-wider text-gray-500">SUM</td>
                                 <LTd accent small>{wk.cash_in > 0 ? formatIDR(wk.cash_in) : "—"}</LTd>
                                 <LTd warn small>{wk.cash_out > 0 ? formatIDR(wk.cash_out) : "—"}</LTd>
                                 <LTd accent bold>{wkLaba > 0 ? formatIDR(wkLaba) : "—"}</LTd>
@@ -356,9 +356,9 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                         );
                       })}
                     </tbody>
-                    <tfoot className="border-t-2 border-zinc-700 bg-zinc-950">
+                    <tfoot className="border-t-2 border-gray-300 bg-gray-50">
                       <tr>
-                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-zinc-400">TOTAL</td>
+                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-gray-600">TOTAL</td>
                         <LTd accent small>{formatIDR(totalKonterIn)}</LTd>
                         <LTd warn small>{formatIDR(totalKonterOut)}</LTd>
                         <LTd accent bold>{formatIDR(totalKonterLaba)}</LTd>
@@ -371,26 +371,26 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
           )}
 
           {/* Total Laba strip */}
-          <div className="flex items-center justify-between border border-emerald-900/50 bg-emerald-950/20 px-4 py-3">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-emerald-700">
+          <div className="flex items-center justify-between rounded-lg border border-blue-200/70 bg-blue-50 px-4 py-3">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-blue-700">
               Total Profit — {MONTHS[month - 1]} {year}
             </span>
-            <span className="text-xl font-bold tabular-nums text-emerald-400">{formatIDR(totalLaba)}</span>
+            <span className="text-xl font-bold tabular-nums text-blue-600">{formatIDR(totalLaba)}</span>
           </div>
 
           {/* Rekap Kas (opsional) */}
-          <div className="border border-zinc-800 bg-zinc-900">
+          <div className="rounded-lg border border-gray-200 bg-white">
             <button
               onClick={() => setShowRecon(v => !v)}
               className="flex w-full items-center justify-between px-3 py-2"
             >
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
-                Cash Summary <span className="text-zinc-700">(optional · for OLD-FORMAT export)</span>
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+                Cash Summary <span className="text-gray-300">(optional · for OLD-FORMAT export)</span>
               </span>
-              {showRecon ? <ChevronUp size={14} className="text-zinc-500" /> : <ChevronDown size={14} className="text-zinc-500" />}
+              {showRecon ? <ChevronUp size={14} className="text-gray-500" /> : <ChevronDown size={14} className="text-gray-500" />}
             </button>
             {showRecon && (
-              <div className="grid grid-cols-3 gap-2 border-t border-zinc-800 px-3 py-3 sm:grid-cols-5">
+              <div className="grid grid-cols-3 gap-2 border-t border-gray-200 px-3 py-3 sm:grid-cols-5">
                 {(
                   [
                     { key: "setoran", label: "Setoran" }, { key: "bpk", label: "BPK" },
@@ -401,7 +401,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                   ] as { key: keyof ReconData; label: string }[]
                 ).map(({ key, label }) => (
                   <label key={key} className="block">
-                    <span className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">{label}</span>
+                    <span className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">{label}</span>
                     <Input
                       type="number"
                       value={(recon[key] as number) || ""}
@@ -412,7 +412,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
                 ))}
                 <div className="col-span-3 sm:col-span-5">
                   <label className="block">
-                    <span className="mb-0.5 block text-[10px] uppercase tracking-widest text-zinc-600">Notes</span>
+                    <span className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Notes</span>
                     <Input value={recon.catatan} onChange={e => setReconField("catatan", e.target.value)} className="py-1.5 text-xs" />
                   </label>
                 </div>
@@ -429,7 +429,7 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
 
 function LTh({ children, right }: { children: React.ReactNode; right?: boolean }) {
   return (
-    <th className={`py-2 ${right ? "pr-2 text-right" : "pl-3 text-left"} text-[10px] uppercase tracking-wider text-zinc-500`}>
+    <th className={`py-2 ${right ? "pr-2 text-right" : "pl-3 text-left"} text-[10px] uppercase tracking-wider text-gray-500`}>
       {children}
     </th>
   );
@@ -438,7 +438,7 @@ function LTh({ children, right }: { children: React.ReactNode; right?: boolean }
 function LTd({ children, muted, warn, accent, bold, small }: {
   children: React.ReactNode; muted?: boolean; warn?: boolean; accent?: boolean; bold?: boolean; small?: boolean;
 }) {
-  const color = warn ? "text-amber-500/70" : accent ? "text-emerald-300" : muted ? "text-zinc-600" : "text-zinc-200";
+  const color = warn ? "text-amber-600/70" : accent ? "text-blue-700" : muted ? "text-gray-400" : "text-gray-800";
   return (
     <td className={`py-1 pr-2 text-right tabular-nums ${color} ${bold ? "font-bold" : ""} ${small ? "text-[10px]" : ""}`}>
       {children}
@@ -447,15 +447,15 @@ function LTd({ children, muted, warn, accent, bold, small }: {
 }
 
 function Em() {
-  return <span className="text-zinc-800">—</span>;
+  return <span className="text-gray-200">—</span>;
 }
 
 function BKRow({ label, value, highlight }: { label: string; value: number; highlight: "plus" | "minus" | "neutral" }) {
-  const valColor = highlight === "plus" ? "text-zinc-100" : highlight === "minus" ? "text-amber-400" : "text-zinc-300";
+  const valColor = highlight === "plus" ? "text-gray-900" : highlight === "minus" ? "text-amber-600" : "text-gray-700";
   const prefix = highlight === "plus" ? "+" : highlight === "minus" ? "−" : "";
   return (
     <div className="flex items-baseline justify-between">
-      <span className="text-[10px] text-zinc-500">{label}</span>
+      <span className="text-[10px] text-gray-500">{label}</span>
       <span className={`tabular-nums text-sm font-semibold ${valColor}`}>{prefix}{formatIDR(value)}</span>
     </div>
   );
@@ -466,11 +466,11 @@ function LKpi({ label, value, sub, accent, muted, large }: {
 }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-widest text-zinc-500">{label}</p>
-      <p className={`tabular-nums font-semibold leading-tight ${large ? "text-base" : "text-sm mt-0.5"} ${accent ? "text-emerald-400" : muted ? "text-zinc-500" : "text-zinc-100"}`}>
+      <p className="text-[10px] uppercase tracking-widest text-gray-500">{label}</p>
+      <p className={`tabular-nums font-semibold leading-tight ${large ? "text-base" : "text-sm mt-0.5"} ${accent ? "text-blue-600" : muted ? "text-gray-500" : "text-gray-900"}`}>
         {value}
       </p>
-      {sub && <p className="text-[10px] text-zinc-600">{sub}</p>}
+      {sub && <p className="text-[10px] text-gray-400">{sub}</p>}
     </div>
   );
 }
