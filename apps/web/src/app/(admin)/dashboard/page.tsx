@@ -113,6 +113,26 @@ function formatElapsed(startedAt: string): string {
   return `${h}:${m}:${s}`;
 }
 
+function fmtAxis(v: number): string {
+  if (v >= 1_000_000) return `${(v / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 1 })}jt`;
+  if (v >= 1000) return `${Math.round(v / 1000)}rb`;
+  return String(v);
+}
+
+function ElapsedBadge({ startedAt }: { startedAt: string }) {
+  const [elapsed, setElapsed] = useState(() => formatElapsed(startedAt));
+  useEffect(() => {
+    setElapsed(formatElapsed(startedAt));
+    const t = setInterval(() => setElapsed(formatElapsed(startedAt)), 1000);
+    return () => clearInterval(t);
+  }, [startedAt]);
+  return (
+    <Badge color="green">
+      <span className="font-mono tabular-nums">{elapsed}</span>
+    </Badge>
+  );
+}
+
 export default function DashboardPage() {
   const { branchId, isSuper, ready } = useBranch();
   const [scope, setScope] = useState<"global" | "branch">("branch");
@@ -136,8 +156,6 @@ export default function DashboardPage() {
   const [warungStats, setWarungStats] = useState<BranchWarungStatsRow[]>([]);
   const [globalShifts, setGlobalShifts] = useState<GlobalShift[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
-
-  const [, forceTick] = useState(0);
 
   useEffect(() => {
     if (ready && isSuper) setScope("global");
@@ -229,11 +247,6 @@ export default function DashboardPage() {
     return () => { sb.removeChannel(channel); };
   }, [load]);
 
-  useEffect(() => {
-    const t = setInterval(() => forceTick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-
   if (!series) return <Spinner />;
 
   const now = new Date();
@@ -266,14 +279,14 @@ export default function DashboardPage() {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold">Dashboard</h1>
+        <h1 className="text-lg font-bold text-gray-900">Dashboard</h1>
         <div className="flex flex-wrap items-center gap-2">
           {isSuper && (
-            <div className="flex gap-0 border border-zinc-700 bg-zinc-900">
+            <div className="flex gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
               <button
                 onClick={() => setScope("global")}
                 className={`px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors ${
-                  scope === "global" ? "bg-amber-500 text-zinc-950" : "text-zinc-400 hover:bg-zinc-800"
+                  scope === "global" ? "bg-amber-500 text-white" : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
                 Global
@@ -281,7 +294,7 @@ export default function DashboardPage() {
               <button
                 onClick={() => setScope("branch")}
                 className={`px-2.5 py-1 text-xs font-semibold uppercase tracking-wide transition-colors ${
-                  scope === "branch" ? "bg-emerald-600 text-white" : "text-zinc-400 hover:bg-zinc-800"
+                  scope === "branch" ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
                 Per Branch
@@ -289,15 +302,15 @@ export default function DashboardPage() {
             </div>
           )}
           {/* Rolling window selector */}
-          <div className="flex gap-0 border border-zinc-800 bg-zinc-900 p-0.5">
+          <div className="flex gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
             {PERIODS.map((p) => (
               <button
                 key={p.days}
                 onClick={() => { setDays(p.days); setPeriodMode("rolling"); }}
                 className={`px-2.5 py-1 text-xs font-medium transition-colors ${
                   periodMode === "rolling" && days === p.days
-                    ? "bg-emerald-600 text-white"
-                    : "text-zinc-400 hover:bg-zinc-800"
+                    ? "bg-blue-600 text-white"
+                    : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
                 {p.label}
@@ -305,10 +318,10 @@ export default function DashboardPage() {
             ))}
           </div>
           {/* Month navigator */}
-          <div className="flex items-center gap-0 border border-zinc-800 bg-zinc-900">
+          <div className="flex items-center gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
             <button
               onClick={prevMonth}
-              className="px-2 py-1 text-zinc-400 transition-colors hover:bg-zinc-800"
+              className="px-2 py-1 text-gray-600 transition-colors hover:bg-gray-100"
             >
               <ChevronLeft size={14} />
             </button>
@@ -316,8 +329,8 @@ export default function DashboardPage() {
               onClick={() => setPeriodMode("month")}
               className={`px-2.5 py-1 text-xs font-semibold transition-colors ${
                 periodMode === "month"
-                  ? "bg-amber-500 text-zinc-950"
-                  : "text-zinc-400 hover:bg-zinc-800"
+                  ? "bg-amber-500 text-white"
+                  : "text-gray-600 hover:bg-gray-100"
               }`}
             >
               {MONTHS_EN[monthAnchor.getMonth()].slice(0, 3)} {monthAnchor.getFullYear()}
@@ -325,7 +338,7 @@ export default function DashboardPage() {
             <button
               onClick={nextMonth}
               disabled={nowIsCurrentMonth}
-              className="px-2 py-1 text-zinc-400 transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"
+              className="px-2 py-1 text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
             >
               <ChevronRight size={14} />
             </button>
@@ -342,13 +355,10 @@ export default function DashboardPage() {
           overview={overview}
           warungStats={warungStats}
           globalShifts={globalShifts}
-          leaderboard={leaderboard}
           pendingCount={pendingCount}
           todayRow={showTodayRow ? todayRow : undefined}
           totalRevenue={totalRevenue}
           totalProfit={totalProfit}
-          forceTick={forceTick}
-          photoView={photoView}
           setPhotoView={setPhotoView}
         />
       ) : (
@@ -366,7 +376,6 @@ export default function DashboardPage() {
           totalProfit={totalProfit}
           photoView={photoView}
           setPhotoView={setPhotoView}
-          forceTick={forceTick}
         />
       )}
       <Lightbox url={photoView} onClose={() => setPhotoView(null)} />
@@ -409,7 +418,7 @@ function SegmentSplit({ title, warungRow, konterRow }: {
   return (
     <Card title={title}>
       {/* Bar proporsi pendapatan */}
-      <div className="mb-4 flex h-1.5 gap-px overflow-hidden bg-zinc-800">
+      <div className="mb-4 flex h-1.5 gap-px overflow-hidden rounded-full bg-gray-100">
         {total > 0 && (
           <>
             <div className="bg-amber-500" style={{ width: `${rows[0].pct}%` }} />
@@ -417,14 +426,14 @@ function SegmentSplit({ title, warungRow, konterRow }: {
           </>
         )}
       </div>
-      <div className="divide-y divide-zinc-800">
+      <div className="divide-y divide-gray-200">
         {rows.map((r) => (
           <div key={r.key} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
             <div className="flex items-center gap-2.5">
-              <span className={`h-3 w-3 shrink-0 ${r.bar}`} />
+              <span className={`h-3 w-3 shrink-0 rounded-full ${r.bar}`} />
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-200">{r.name}</p>
-                <p className="text-[10px] uppercase tracking-widest text-zinc-600">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-800">{r.name}</p>
+                <p className="text-[10px] uppercase tracking-widest text-gray-500">
                   {r.desc}
                   {total > 0 && ` · ${r.pct.toFixed(0)}%`}
                   {r.tx !== null && ` · ${r.tx} tx`}
@@ -432,10 +441,10 @@ function SegmentSplit({ title, warungRow, konterRow }: {
               </div>
             </div>
             <div className="text-right">
-              <p className="font-mono text-base font-bold tabular-nums text-zinc-100">{formatIDR(r.rev)}</p>
-              <p className="mt-0.5 text-[11px] uppercase tracking-wider text-zinc-500">
+              <p className="font-mono text-base font-bold tabular-nums text-gray-900">{formatIDR(r.rev)}</p>
+              <p className="mt-0.5 text-[11px] uppercase tracking-wider text-gray-500">
                 Profit{" "}
-                <span className="font-mono font-semibold tabular-nums text-emerald-400">
+                <span className="font-mono font-semibold tabular-nums text-blue-600">
                   {formatIDR(r.profit)}
                 </span>
               </p>
@@ -491,7 +500,7 @@ function StaffLeaderboard({ periodLabel, branchId }: { periodLabel: string; bran
             Staff Leaderboard{titleSuffix}
           </h3>
         </div>
-        <div className="flex gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5">
+        <div className="flex gap-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-0.5 shadow-sm">
           <button
             onClick={() => setLbMode("month")}
             className={`px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -546,13 +555,10 @@ function GlobalView({
   overview: BranchOverviewRow[];
   warungStats: BranchWarungStatsRow[];
   globalShifts: GlobalShift[];
-  leaderboard: LeaderboardRow[];
   pendingCount: number;
   todayRow: RevenueRow | undefined;
   totalRevenue: number;
   totalProfit: number;
-  forceTick: React.Dispatch<React.SetStateAction<number>>;
-  photoView: string | null;
   setPhotoView: (url: string | null) => void;
 }) {
   const totalPending = overview.reduce((s, b) => s + Number(b.pending_count), 0);
@@ -605,27 +611,27 @@ function GlobalView({
                   <stop offset="100%" stopColor="#f59e0b" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E6EB" vertical={false} />
               <XAxis
                 dataKey="day"
-                tick={{ fontSize: 10, fill: "#a1a1aa" }}
-                stroke="#3f3f46"
+                tick={{ fontSize: 10, fill: "#65676B" }}
+                stroke="#DCDFE4"
                 tickFormatter={(d: string) => d.slice(5).replace("-", "/")}
               />
               <YAxis
-                tick={{ fontSize: 10, fill: "#a1a1aa" }}
-                stroke="#3f3f46"
+                tick={{ fontSize: 10, fill: "#65676B" }}
+                stroke="#DCDFE4"
                 width={70}
-                tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}rb` : String(v))}
+                tickFormatter={fmtAxis}
               />
               <Tooltip
-                contentStyle={{ backgroundColor: "#18181b", border: "1px solid #3f3f46", color: "#f4f4f5" }}
-                labelStyle={{ color: "#a1a1aa" }}
+                contentStyle={{ backgroundColor: "#FFFFFF", border: "1px solid #DCDFE4", borderRadius: 8, color: "#050505" }}
+                labelStyle={{ color: "#65676B" }}
                 formatter={(value, name) => [formatIDR(Number(value)), name === "revenue" ? "Revenue" : "Net"]}
                 labelFormatter={(d) => `Date ${d}`}
               />
               <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="url(#gRev)" />
-              <Area type="monotone" dataKey="net_profit" stroke="#10b981" strokeWidth={2} fill="transparent" />
+              <Area type="monotone" dataKey="net_profit" stroke="#1877F2" strokeWidth={2} fill="transparent" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -636,7 +642,7 @@ function GlobalView({
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-widest text-zinc-500">
+              <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-500">
                 <th className="pb-2 text-left font-semibold">Branch</th>
                 <th className="pb-2 text-right font-semibold">Warung Revenue</th>
                 <th className="pb-2 text-right font-semibold">Avg/day</th>
@@ -646,7 +652,7 @@ function GlobalView({
                 <th className="pb-2 text-right font-semibold">Pending</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y divide-gray-200/70">
               {sortedOverview.map((b) => {
                 const ws = warungStatsMap.get(b.branch_id);
                 const bWarungRev = Number(ws?.warung_revenue ?? 0);
@@ -659,28 +665,28 @@ function GlobalView({
                   <tr key={b.branch_id} className="group">
                     <td className="py-2 pr-3">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-medium text-zinc-200">{b.branch_name}</span>
+                        <span className="font-medium text-gray-800">{b.branch_name}</span>
                         {isTop && (
-                          <span className="flex items-center gap-0.5 bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-400">
+                          <span className="flex items-center gap-0.5 rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-600">
                             <TrendingUp size={8} />TOP
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] uppercase tracking-widest text-zinc-600">{b.branch_code}</span>
+                      <span className="text-[10px] uppercase tracking-widest text-gray-400">{b.branch_code}</span>
                     </td>
-                    <td className="py-2 text-right font-mono tabular-nums text-zinc-200">
+                    <td className="py-2 text-right font-mono tabular-nums text-gray-800">
                       {formatIDR(bWarungRev)}
                     </td>
-                    <td className="py-2 text-right font-mono tabular-nums text-zinc-400">
+                    <td className="py-2 text-right font-mono tabular-nums text-gray-600">
                       {formatIDR(bAvg)}
                     </td>
-                    <td className="py-2 text-right font-mono tabular-nums text-zinc-500">
+                    <td className="py-2 text-right font-mono tabular-nums text-gray-500">
                       {bMin > 0 ? formatIDR(bMin) : "—"}
                     </td>
-                    <td className="py-2 text-right font-mono tabular-nums text-emerald-400">
+                    <td className="py-2 text-right font-mono tabular-nums text-blue-600">
                       {bMax > 0 ? formatIDR(bMax) : "—"}
                     </td>
-                    <td className={`py-2 text-right font-mono tabular-nums ${walletLow ? "text-red-400" : "text-zinc-400"}`}>
+                    <td className={`py-2 text-right font-mono tabular-nums ${walletLow ? "text-red-600" : "text-gray-600"}`}>
                       {formatIDR(Number(b.wallet_balance))}
                       {walletLow && <span className="ml-1 text-[9px]">▼</span>}
                     </td>
@@ -688,7 +694,7 @@ function GlobalView({
                       {Number(b.pending_count) > 0 ? (
                         <Badge color="yellow">{Number(b.pending_count)}</Badge>
                       ) : (
-                        <span className="text-zinc-600">—</span>
+                        <span className="text-gray-400">—</span>
                       )}
                     </td>
                   </tr>
@@ -714,31 +720,29 @@ function GlobalView({
           ) : (
             <div className="space-y-3">
               {globalShifts.map((s) => (
-                <div key={s.id} className="flex items-center gap-3 border border-zinc-800 p-3">
+                <div key={s.id} className="flex items-center gap-3 rounded-lg border border-gray-200 p-3">
                   {s.photoUrl ? (
                     <button onClick={() => setPhotoView(s.photoUrl!)} title="View attendance photo">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={s.photoUrl}
                         alt="Attendance photo"
-                        className="h-14 w-14 cursor-zoom-in object-cover ring-2 ring-emerald-500/30"
+                        className="h-14 w-14 cursor-zoom-in object-cover ring-2 ring-blue-500/30"
                       />
                     </button>
                   ) : (
-                    <div className="flex h-14 w-14 items-center justify-center bg-zinc-800 text-xs text-zinc-500">
+                    <div className="flex h-14 w-14 items-center justify-center bg-gray-100 text-xs text-gray-500">
                       No photo
                     </div>
                   )}
                   <div className="flex-1">
-                    <p className="text-sm font-semibold">{s.profiles?.display_name ?? "—"}</p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-sm font-semibold text-gray-800">{s.profiles?.display_name ?? "—"}</p>
+                    <p className="text-xs text-gray-500">
                       {s.branches?.name ?? "—"} · Started{" "}
                       {new Date(s.started_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                     </p>
                   </div>
-                  <Badge color="green">
-                    <span className="font-mono tabular-nums">{formatElapsed(s.started_at)}</span>
-                  </Badge>
+                  <ElapsedBadge startedAt={s.started_at} />
                 </div>
               ))}
             </div>
@@ -754,7 +758,7 @@ function GlobalView({
 /* ── Komponen mode Per Cabang ─────────────────────────────────────────────── */
 function BranchView({
   branchId, periodLabel, periodDays, series, segments, shifts, recent, pendingCount,
-  todayRow, totalRevenue, totalProfit, photoView, setPhotoView, forceTick,
+  todayRow, totalRevenue, totalProfit, photoView, setPhotoView,
 }: {
   branchId: string | undefined;
   periodLabel: string;
@@ -769,7 +773,6 @@ function BranchView({
   totalProfit: number;
   photoView: string | null;
   setPhotoView: (url: string | null) => void;
-  forceTick: React.Dispatch<React.SetStateAction<number>>;
 }) {
   const warungRow = segments.find((s) => s.segment === "warung");
   const konterRow = segments.find((s) => s.segment === "konter");
@@ -803,30 +806,30 @@ function BranchView({
             <AreaChart data={series} margin={{ top: 5, right: 5, left: 5, bottom: 0 }}>
               <defs>
                 <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#1877F2" stopOpacity={0.3} />
+                  <stop offset="100%" stopColor="#1877F2" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E6EB" vertical={false} />
               <XAxis
                 dataKey="day"
-                tick={{ fontSize: 11, fill: "#a1a1aa" }}
-                stroke="#3f3f46"
+                tick={{ fontSize: 11, fill: "#65676B" }}
+                stroke="#DCDFE4"
                 tickFormatter={(d: string) => d.slice(5).replace("-", "/")}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: "#a1a1aa" }}
-                stroke="#3f3f46"
+                tick={{ fontSize: 11, fill: "#65676B" }}
+                stroke="#DCDFE4"
                 width={70}
-                tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}rb` : String(v))}
+                tickFormatter={fmtAxis}
               />
               <Tooltip
-                contentStyle={{ backgroundColor: "#18181b", border: "1px solid #3f3f46", borderRadius: 8, color: "#f4f4f5" }}
-                labelStyle={{ color: "#a1a1aa" }}
+                contentStyle={{ backgroundColor: "#FFFFFF", border: "1px solid #DCDFE4", borderRadius: 8, color: "#050505" }}
+                labelStyle={{ color: "#65676B" }}
                 formatter={(value, name) => [formatIDR(Number(value)), name === "revenue" ? "Revenue" : "Net"]}
                 labelFormatter={(d) => `Date ${d}`}
               />
-              <Area type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} fill="url(#rev)" />
+              <Area type="monotone" dataKey="revenue" stroke="#1877F2" strokeWidth={2} fill="url(#rev)" />
               <Area type="monotone" dataKey="net_profit" stroke="#38bdf8" strokeWidth={2} fill="transparent" />
             </AreaChart>
           </ResponsiveContainer>
@@ -846,31 +849,29 @@ function BranchView({
           ) : (
             <div className="space-y-3">
               {shifts.map((s) => (
-                <div key={s.id} className="flex items-center gap-3 border border-zinc-800 p-3">
+                <div key={s.id} className="flex items-center gap-3 rounded-lg border border-gray-200 p-3">
                   {s.photoUrl ? (
                     <button onClick={() => setPhotoView(s.photoUrl!)} title="View attendance photo">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={s.photoUrl}
                         alt="Attendance photo"
-                        className="h-14 w-14 cursor-zoom-in object-cover ring-2 ring-emerald-500/30"
+                        className="h-14 w-14 cursor-zoom-in object-cover ring-2 ring-blue-500/30"
                       />
                     </button>
                   ) : (
-                    <div className="flex h-14 w-14 items-center justify-center bg-zinc-800 text-xs text-zinc-500">
+                    <div className="flex h-14 w-14 items-center justify-center bg-gray-100 text-xs text-gray-500">
                       No photo
                     </div>
                   )}
                   <div className="flex-1">
-                    <p className="text-sm font-semibold">{s.profiles?.display_name ?? "—"}</p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-sm font-semibold text-gray-800">{s.profiles?.display_name ?? "—"}</p>
+                    <p className="text-xs text-gray-500">
                       Started {new Date(s.started_at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
                       {" · "}Opening cash {formatIDR(Number(s.opening_cash))}
                     </p>
                   </div>
-                  <Badge color="green">
-                    <span className="font-mono tabular-nums">{formatElapsed(s.started_at)}</span>
-                  </Badge>
+                  <ElapsedBadge startedAt={s.started_at} />
                 </div>
               ))}
             </div>
@@ -881,16 +882,16 @@ function BranchView({
           {recent.length === 0 ? (
             <EmptyState message="No transactions yet" />
           ) : (
-            <div className="divide-y divide-zinc-800">
+            <div className="divide-y divide-gray-200">
               {recent.map((tx) => (
                 <div key={tx.id} className="flex items-center justify-between gap-2 py-2">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
+                    <p className="truncate text-sm font-medium text-gray-800">
                       {tx.transaction_items.length > 0
                         ? tx.transaction_items.map((i) => `${i.product_name} ×${Number(i.qty)}`).join(", ")
                         : tx.note ?? "(no items)"}
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-gray-500">
                       {new Date(tx.created_at).toLocaleString("en-US", {
                         day: "2-digit",
                         month: "short",
@@ -905,7 +906,7 @@ function BranchView({
                     {tx.status === "pending_review" && <Badge color="yellow">Review</Badge>}
                     {tx.status === "voided" && <Badge color="red">Void</Badge>}
                     {tx.source === "webhook" && tx.status === "confirmed" && <Badge color="blue">Auto</Badge>}
-                    <span className="text-sm font-semibold">{formatIDR(Number(tx.total))}</span>
+                    <span className="text-sm font-semibold text-gray-900">{formatIDR(Number(tx.total))}</span>
                   </div>
                 </div>
               ))}
@@ -914,7 +915,7 @@ function BranchView({
         </Card>
       </div>
 
-      <Lightbox url={photoView} onClose={() => setPhotoView(null)} />
+      <StaffLeaderboard periodLabel={periodLabel} branchId={branchId} />
     </div>
   );
 }
