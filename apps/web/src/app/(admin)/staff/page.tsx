@@ -444,7 +444,29 @@ export default function StaffPage() {
         ) : dailyShifts.length === 0 ? (
           <EmptyState message="No shift activity on this date" />
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
+            {(() => {
+              const totalExpenseKonter = dailyShifts.reduce((sum, s) => sum + Number(s.expense_konter ?? 0), 0);
+              const totalExpenseWarung = dailyShifts.reduce((sum, s) => sum + Number(s.expense_warung ?? 0), 0);
+              const totalExpense = totalExpenseKonter + totalExpenseWarung;
+              if (totalExpense === 0) return null;
+              return (
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Expense Konter</p>
+                    <p className="mt-1 font-mono text-sm font-bold tabular-nums text-amber-600">{formatIDR(totalExpenseKonter)}</p>
+                  </div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Expense Warung</p>
+                    <p className="mt-1 font-mono text-sm font-bold tabular-nums text-amber-600">{formatIDR(totalExpenseWarung)}</p>
+                  </div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Total Expense</p>
+                    <p className="mt-1 font-mono text-sm font-bold tabular-nums text-amber-600">{formatIDR(totalExpense)}</p>
+                  </div>
+                </div>
+              );
+            })()}
             {dailyShifts.map((s) => {
               const staffName = staffMap[s.staff_id] ?? s.staff_id;
               const isActive = s.status === "active";
@@ -491,6 +513,14 @@ export default function StaffPage() {
                           variance={s.cash_variance_warung === null ? null : Number(s.cash_variance_warung)}
                         />
                       </div>
+                    )}
+                    {(Number(s.expense_konter ?? 0) > 0 || Number(s.expense_warung ?? 0) > 0) && (
+                      <p className="mt-1 text-[11px] text-amber-600">
+                        Expenses:{" "}
+                        {Number(s.expense_konter ?? 0) > 0 && `Konter ${formatIDR(Number(s.expense_konter))}`}
+                        {Number(s.expense_konter ?? 0) > 0 && Number(s.expense_warung ?? 0) > 0 && " · "}
+                        {Number(s.expense_warung ?? 0) > 0 && `Warung ${formatIDR(Number(s.expense_warung))}`}
+                      </p>
                     )}
                   </div>
                 </button>
