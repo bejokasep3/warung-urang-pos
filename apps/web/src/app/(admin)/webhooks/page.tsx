@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus, Pencil, Copy, Send, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Pencil, Copy, Send, RefreshCw, ChevronLeft, ChevronRight, Webhook, Zap, Trash2, CheckCircle2 } from "lucide-react";
 import { formatIDR, type Database } from "@pos-kita/shared";
 import { supabase, FUNCTIONS_URL } from "@/lib/supabase";
 import { useBranch } from "@/lib/branch";
 import {
-  Card, Button, Input, Select, Field, Modal, Badge, Spinner, EmptyState,
-  tableClass, thClass, tdClass,
+  BentoCard,
+  PillTabs,
+  StatusPill,
+  Spinner,
 } from "@/components/ui";
 
 type Rule = Database["public"]["Tables"]["webhook_rules"]["Row"] & {
@@ -46,12 +48,6 @@ function shiftDateBy(iso: string, days: number): string {
   ].join("-");
 }
 
-const STATUS_BADGE: Record<string, { color: "green" | "yellow" | "gray"; label: string }> = {
-  matched: { color: "green", label: "Matched" },
-  unmatched: { color: "yellow", label: "Review" },
-  ignored: { color: "gray", label: "Ignored" },
-};
-
 export default function WebhooksPage() {
   const { branchId } = useBranch();
 
@@ -59,106 +55,133 @@ export default function WebhooksPage() {
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [events, setEvents] = useState<WebhookEvent[] | null>(null);
   const [products, setProducts] = useState<ProductOption[]>([]);
-  const [logDate, setLogDate] = useState<string>(todayLocalISO);
-
   const [form, setForm] = useState(emptyForm);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  const [testText, setTestText] = useState("DANA Anda menerima Rp 50.000 dari BUDI");
-  const [testResult, setTestResult] = useState("");
-  const [testing, setTesting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
 
-  const webhookUrl = `${FUNCTIONS_URL}/webhook-ingest`;
-  const today = todayLocalISO();
+  const [testText, setTestText] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState("");
 
-  // ── Config: konfigurasi cabang terpilih + daftar produk ──
+  const [logDate, setLogDate] = useState<string>(todayLocalISO);
+  const [selectedEvent, setSelectedEvent] = useState<WebhookEvent | null>(null);
+
+  const webhookUrl = `${FUNCTIONS_URL}/webhook-ingest`;
+
   const loadConfig = useCallback(async () => {
     if (!branchId) return;
-    const sb = supabase();
-    const [branchRes, productsRes] = await Promise.all([
-      sb.from("branches").select("id, name, code, webhook_secret").eq("id", branchId).single(),
-      sb.from("products").select("id, name").eq("is_active", true).eq("branch_id", branchId).order("name"),
-    ]);
-    setBranchConfig((branchRes.data as unknown as BranchConfig) ?? null);
-    setProducts((productsRes.data as ProductOption[]) ?? []);
+    const { data } = await supabase()
+      .from("branches")
+      .select("id, name, code, webhook_secret")
+      .eq("id", branchId)
+      .single();
+    setBranchConfig((data as BranchConfig) ?? null);
   }, [branchId]);
 
-  // ── Rules: aturan pencocokan cabang terpilih ──
   const loadRules = useCallback(async () => {
     if (!branchId) return;
     const { data } = await supabase()
       .from("webhook_rules")
       .select("*, products(name)")
       .eq("branch_id", branchId)
-      .order("priority");
+      .order("priority", { ascending: false });
     setRules((data as unknown as Rule[]) ?? []);
   }, [branchId]);
 
-  // ── Log: event per hari cabang terpilih ──
   const loadLog = useCallback(async () => {
     if (!branchId) return;
-    const start = new Date(`${logDate}T00:00:00`);
-    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    const start = new Date(`${logDate}T00:00:00+07:00`).toISOString();
+    const end = new Date(new Date(`${logDate}T00:00:00+07:00`).getTime() + 86_400_000).toISOString();
     const { data } = await supabase()
       .from("webhook_events")
       .select("*")
       .eq("branch_id", branchId)
-      .gte("created_at", start.toISOString())
-      .lt("created_at", end.toISOString())
-      .order("created_at", { ascending: false });
-    setEvents(data ?? []);
+      .gte("created_at", start)
+      .lt("created_at", end)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    setEvents((data as WebhookEvent[]) ?? []);
   }, [branchId, logDate]);
 
   useEffect(() => {
-    setBranchConfig(null);
-    setRules(null);
-    setEvents(null);
     loadConfig();
     loadRules();
-  }, [loadConfig, loadRules]);
+    loadLog();
+  }, [loadConfig, loadRules, loadLog]);
 
   useEffect(() => {
-    setEvents(null);
-    loadLog();
-  }, [loadLog]);
+    if (!branchId) return;
+    supabase()
+      .from("products")
+      .select("id, name")
+      .eq("is_active", true)
+      .eq("branch_id", branchId)
+      .order("name")
+      .then(({ data }) => setProducts((data as ProductOption[]) ?? []));
+  }, [branchId]);
+
+  function copyConfig() {
+    if (!branchConfig?.webhook_secret) return;
+    navigator.clipboard.writeText(branchConfig.webhook_secret);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
 
   async function handleRegenerate() {
     if (!branchId) return;
-    if (!confirm("Regenerating the secret will disconnect active make.com scenarios. Continue?")) return;
+    if (
+      !confirm(
+        "Regenerate secret for this branch? Existing Make.com scenarios must be updated with the new secret."
+      )
+    )
+      return;
     setRegenerating(true);
-    const { data, error: rpcError } = await supabase().rpc("regenerate_branch_webhook_secret", { p_branch_id: branchId });
+    const newSecret = Array.from(crypto.getRandomValues(new Uint8Array(24)))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    const { error: dbError } = await supabase()
+      .from("branches")
+      .update({ webhook_secret: newSecret })
+      .eq("id", branchId);
     setRegenerating(false);
-    if (rpcError) { alert(rpcError.message); return; }
-    setBranchConfig((prev) => prev ? { ...prev, webhook_secret: data as string } : prev);
+    if (dbError) {
+      alert(dbError.message);
+      return;
+    }
+    loadConfig();
   }
 
-  function copyConfig() {
-    if (!branchConfig) return;
-    navigator.clipboard.writeText(
-      `URL: ${webhookUrl}\nHeader: x-webhook-secret: ${branchConfig.webhook_secret ?? ""}\nBranch: ${branchConfig.name} (${branchConfig.code})\nMethod: POST (JSON)\nBody example: {"text": "<notification content>"}`,
-    );
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+  function openCreate() {
+    setForm(emptyForm);
+    setError("");
+    setModalOpen(true);
   }
 
-  function openCreate() { setForm(emptyForm); setError(""); setModalOpen(true); }
-
-  function openEdit(rule: Rule) {
+  function openEdit(r: Rule) {
     setForm({
-      id: rule.id,
-      name: rule.name,
-      pattern: rule.pattern,
-      product_id: rule.product_id,
-      payment_method: rule.payment_method,
-      priority: String(rule.priority),
-      is_active: rule.is_active,
+      id: r.id,
+      name: r.name,
+      pattern: r.pattern,
+      product_id: r.product_id ?? "",
+      payment_method: r.payment_method,
+      priority: String(r.priority),
+      is_active: r.is_active,
     });
     setError("");
     setModalOpen(true);
+  }
+
+  async function handleDelete(r: Rule) {
+    if (!confirm(`Delete rule "${r.name}"?`)) return;
+    const { error: dbError } = await supabase().from("webhook_rules").delete().eq("id", r.id);
+    if (dbError) {
+      alert(dbError.message);
+      return;
+    }
+    loadRules();
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -166,11 +189,9 @@ export default function WebhooksPage() {
     if (!branchId) return;
     setSaving(true);
     setError("");
-    try { new RegExp(form.pattern); }
-    catch { setError("Pattern is not a valid regex"); setSaving(false); return; }
     const payload = {
       name: form.name.trim(),
-      pattern: form.pattern,
+      pattern: form.pattern.trim(),
       product_id: form.product_id,
       payment_method: form.payment_method,
       priority: Number(form.priority) || 100,
@@ -182,14 +203,11 @@ export default function WebhooksPage() {
       ? await sb.from("webhook_rules").update(payload).eq("id", form.id)
       : await sb.from("webhook_rules").insert(payload);
     setSaving(false);
-    if (dbError) { setError(dbError.message); return; }
+    if (dbError) {
+      setError(dbError.message);
+      return;
+    }
     setModalOpen(false);
-    loadRules();
-  }
-
-  async function handleDelete(rule: Rule) {
-    if (!confirm(`Delete rule "${rule.name}"?`)) return;
-    await supabase().from("webhook_rules").delete().eq("id", rule.id);
     loadRules();
   }
 
@@ -216,269 +234,366 @@ export default function WebhooksPage() {
     }
   }
 
-  const logSummary = events
-    ? {
-        total: events.length,
-        matched: events.filter((e) => e.status === "matched").length,
-        other: events.filter((e) => e.status !== "matched").length,
-      }
-    : null;
-
-  const formattedDate = new Date(`${logDate}T00:00:00`).toLocaleDateString("en-US", {
-    weekday: "short", day: "numeric", month: "short", year: "numeric",
-  });
-
-  if (!branchId) return <Spinner />;
+  if (!branchId) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-bold">Webhook</h1>
+    <div className="space-y-5 animate-in fade-in duration-150">
+      {/* Top Row: Title */}
+      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em] text-ink">
+            Webhooks Ingestion &amp; Logs
+          </h1>
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Incoming bank &amp; e-wallet transaction parser rules, webhook secrets, and raw event log
+          </p>
+        </div>
+      </section>
 
-      {/* Konfigurasi cabang terpilih */}
-      <Card title={`Webhook Configuration${branchConfig ? ` — ${branchConfig.name}` : ""}`}>
-        {!branchConfig ? (
-          <Spinner />
-        ) : (
-          <div className="space-y-4 text-sm">
-            <p className="text-xs text-gray-500">
-              Set header <code className="text-gray-700">x-webhook-secret</code> = the secret below
-              on this branch&apos;s make.com scenario. The branch is detected automatically from the secret — no extra fields needed.
-            </p>
+      {/* Row 1: Webhook Config Card + Test Console */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {/* Endpoint & Secret Configuration */}
+        <BentoCard variant="frosted" padding="md" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-ink tracking-tight">
+              Webhook Credentials ({branchConfig?.name ?? "Branch"})
+            </h2>
+            <button
+              type="button"
+              disabled={regenerating}
+              onClick={handleRegenerate}
+              className="text-[11px] font-semibold text-konter hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <RefreshCw size={12} className={regenerating ? "animate-spin" : ""} />
+              <span>Regenerate</span>
+            </button>
+          </div>
+
+          <div className="space-y-2 text-xs">
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-gray-400">Endpoint</p>
-              <code className="block break-all rounded-lg bg-white border border-gray-200 px-2 py-1 text-xs text-blue-700/90">
+              <span className="text-[10px] font-bold text-ink-muted uppercase block mb-1">
+                Ingest Endpoint URL
+              </span>
+              <code className="block p-2 rounded-xl bg-surface-subtle border border-border-hairline font-mono text-[11px] text-ink break-all select-all">
                 {webhookUrl}
               </code>
             </div>
+
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-gray-400">Header</p>
-              <code className="block break-all rounded-lg bg-white border border-gray-200 px-2 py-1 text-xs text-blue-700/90">
-                x-webhook-secret: {branchConfig.webhook_secret ?? "—"}
-              </code>
+              <span className="text-[10px] font-bold text-ink-muted uppercase block mb-1">
+                Header: x-webhook-secret
+              </span>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 p-2 rounded-xl bg-surface-subtle border border-border-hairline font-mono text-[11px] text-ink break-all select-all">
+                  {branchConfig?.webhook_secret ?? "—"}
+                </code>
+                <button
+                  type="button"
+                  onClick={copyConfig}
+                  className="px-3 py-2 rounded-xl bg-ink text-white text-xs font-bold hover:bg-black/85 transition-colors cursor-pointer shrink-0"
+                >
+                  {copied ? "Copied!" : "Copy"}
+                </button>
+              </div>
             </div>
+          </div>
+        </BentoCard>
+
+        {/* Test Console */}
+        <BentoCard variant="frosted" padding="md" className="space-y-3">
+          <h2 className="text-sm font-bold text-ink tracking-tight">Test Ingestion Simulator</h2>
+          <div className="space-y-2">
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={copyConfig}>
-                <Copy size={13} /> {copied ? "Copied!" : "Copy"}
-              </Button>
-              <Button
-                variant="ghost"
-                className="!text-amber-600 hover:!text-amber-700 text-xs"
-                onClick={handleRegenerate}
-                disabled={regenerating}
+              <input
+                type="text"
+                value={testText}
+                onChange={(e) => setTestText(e.target.value)}
+                placeholder="Paste sample SMS / app notification text..."
+                className="flex-1 px-3.5 py-1.5 rounded-full bg-surface-subtle border border-border-hairline text-xs text-ink focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={testing || !branchConfig?.webhook_secret}
+                onClick={sendTest}
+                className="px-4 py-1.5 rounded-full bg-ink text-white text-xs font-bold hover:bg-black/85 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
               >
-                <RefreshCw size={13} className={regenerating ? "animate-spin" : ""} />
-                {regenerating ? "Updating..." : "Regenerate secret"}
-              </Button>
+                <Send size={12} />
+                <span>{testing ? "Testing..." : "Send Test"}</span>
+              </button>
             </div>
+            {testResult && (
+              <pre className="p-3 rounded-2xl bg-canvas border border-border-hairline font-mono text-[11px] text-ink max-h-36 overflow-auto">
+                {testResult}
+              </pre>
+            )}
           </div>
-        )}
-      </Card>
+        </BentoCard>
+      </section>
 
-      {/* Tes Webhook */}
-      <Card title="Test Webhook">
-        <div className="space-y-2">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              value={testText}
-              onChange={(e) => setTestText(e.target.value)}
-              placeholder="Sample notification text"
-            />
-            <Button
-              onClick={sendTest}
-              disabled={testing || !branchConfig?.webhook_secret}
-              className="shrink-0"
-            >
-              <Send size={14} /> {testing ? "Sending..." : "Send test"}
-            </Button>
+      {/* Row 2: Matching Rules Bento Card */}
+      <BentoCard variant="frosted" padding="md" className="space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-black/[0.06]">
+          <div>
+            <h2 className="text-base font-bold text-ink">Regex Matching Rules</h2>
+            <p className="text-xs text-ink-muted">Automatic regex patterns matched against incoming payloads</p>
           </div>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="px-3.5 py-1.5 rounded-full bg-ink text-white text-xs font-bold hover:bg-black/85 transition-colors cursor-pointer flex items-center gap-1"
+          >
+            <Plus size={13} />
+            <span>New Rule</span>
+          </button>
         </div>
-        {testResult && (
-          <pre className="mt-2 overflow-x-auto rounded-lg border border-gray-200 bg-gray-50 p-3 font-mono text-xs text-gray-800">
-            {testResult}
-          </pre>
-        )}
-      </Card>
 
-      {/* Aturan Pencocokan */}
-      <Card
-        title={`Matching Rules${branchConfig ? ` — ${branchConfig.name}` : ""}`}
-        action={<Button onClick={openCreate}><Plus size={14} /> New rule</Button>}
-        className="overflow-x-auto"
-      >
         {rules === null ? (
-          <Spinner />
+          <div className="py-8 flex justify-center">
+            <Spinner />
+          </div>
         ) : rules.length === 0 ? (
-          <EmptyState message="No rules yet — all webhooks will go into the review queue" />
+          <div className="py-8 text-center text-xs text-ink-muted">
+            No matching rules configured. All incoming webhooks will queue in Pending Review.
+          </div>
         ) : (
-          <table className={tableClass}>
-            <thead>
-              <tr>
-                <th className={thClass}>Priority</th>
-                <th className={thClass}>Name</th>
-                <th className={thClass}>Pattern (regex)</th>
-                <th className={thClass}>Product</th>
-                <th className={thClass}>Status</th>
-                <th className={thClass}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rules.map((rule) => (
-                <tr key={rule.id} className="hover:bg-gray-100/70">
-                  <td className={tdClass}>{rule.priority}</td>
-                  <td className={`${tdClass} font-medium`}>{rule.name}</td>
-                  <td className={tdClass}><code className="text-xs">{rule.pattern}</code></td>
-                  <td className={tdClass}>{rule.products?.name ?? "—"}</td>
-                  <td className={tdClass}>
-                    <Badge color={rule.is_active ? "green" : "red"}>
-                      {rule.is_active ? "Active" : "Off"}
-                    </Badge>
-                  </td>
-                  <td className={`${tdClass} whitespace-nowrap`}>
-                    <Button variant="ghost" onClick={() => openEdit(rule)} aria-label="Edit">
-                      <Pencil size={14} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="!text-red-600 hover:!text-red-700"
-                      onClick={() => handleDelete(rule)}
-                    >
-                      Delete
-                    </Button>
-                  </td>
+          <div className="overflow-x-auto -mx-5 sm:-mx-6 px-5 sm:px-6">
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-black/[0.06] text-[10px] uppercase tracking-widest text-ink-muted font-bold">
+                  <th className="py-2.5">Priority</th>
+                  <th className="py-2.5">Rule Name</th>
+                  <th className="py-2.5">Pattern (Regex)</th>
+                  <th className="py-2.5">Assigned Product</th>
+                  <th className="py-2.5 text-center">Status</th>
+                  <th className="py-2.5 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-black/[0.05]">
+                {rules.map((r) => (
+                  <tr key={r.id} className="hover:bg-black/[0.02] transition-colors">
+                    <td className="py-3 font-mono font-bold text-xs">{r.priority}</td>
+                    <td className="py-3 font-bold text-xs text-ink">{r.name}</td>
+                    <td className="py-3">
+                      <code className="p-1 rounded bg-surface-subtle font-mono text-[11px]">
+                        {r.pattern}
+                      </code>
+                    </td>
+                    <td className="py-3 text-ink-muted">{r.products?.name ?? "—"}</td>
+                    <td className="py-3 text-center">
+                      <StatusPill
+                        status={r.is_active ? "active" : "inactive"}
+                        label={r.is_active ? "Active" : "Off"}
+                      />
+                    </td>
+                    <td className="py-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(r)}
+                          className="p-1 rounded-lg text-ink-muted hover:text-ink cursor-pointer"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r)}
+                          className="p-1 rounded-lg text-ink-muted hover:text-konter cursor-pointer"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </Card>
+      </BentoCard>
 
-      {/* Log Webhook per hari */}
-      <Card
-        title="Log Webhook"
-        action={
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              className="px-1"
-              onClick={() => setLogDate((d) => shiftDateBy(d, -1))}
-              aria-label="Previous day"
+      {/* Row 3: Webhook Events Log */}
+      <BentoCard variant="frosted" padding="md" className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-black/[0.06]">
+          <div>
+            <h2 className="text-base font-bold text-ink">Ingestion Event Log</h2>
+            <p className="text-xs text-ink-muted">Raw payload events received for date: {logDate}</p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLogDate(shiftDateBy(logDate, -1))}
+              className="p-1.5 rounded-full bg-surface-subtle hover:bg-[#EAE5DA] cursor-pointer"
             >
-              <ChevronLeft size={16} />
-            </Button>
+              <ChevronLeft size={14} />
+            </button>
             <input
               type="date"
               value={logDate}
-              max={today}
-              onChange={(e) => e.target.value && setLogDate(e.target.value)}
-              className="rounded-lg border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-800 focus:outline-none focus:border-gray-500"
+              onChange={(e) => setLogDate(e.target.value)}
+              className="px-3 py-1 rounded-full bg-surface-subtle border border-border-hairline text-xs font-semibold"
             />
-            <Button
-              variant="ghost"
-              className="px-1"
-              onClick={() => setLogDate((d) => shiftDateBy(d, 1))}
-              disabled={logDate >= today}
-              aria-label="Next day"
+            <button
+              type="button"
+              onClick={() => setLogDate(shiftDateBy(logDate, 1))}
+              className="p-1.5 rounded-full bg-surface-subtle hover:bg-[#EAE5DA] cursor-pointer"
             >
-              <ChevronRight size={16} />
-            </Button>
-            {logDate !== today && (
-              <Button variant="ghost" className="text-xs !text-gray-600" onClick={() => setLogDate(today)}>
-                Today
-              </Button>
-            )}
+              <ChevronRight size={14} />
+            </button>
           </div>
-        }
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-xs text-gray-500">{formattedDate}</p>
-          {logSummary && logSummary.total > 0 && (
-            <p className="font-mono text-xs text-gray-500">
-              {logSummary.total} events · {logSummary.matched} matched · {logSummary.other} other
-            </p>
-          )}
         </div>
-        {events === null ? (
-          <Spinner />
+
+        {!events ? (
+          <div className="py-8 flex justify-center">
+            <Spinner />
+          </div>
         ) : events.length === 0 ? (
-          <EmptyState message="No webhooks received on this date" />
+          <div className="py-8 text-center text-xs text-ink-muted">No webhook events logged for this date.</div>
         ) : (
-          <div className="divide-y divide-gray-200">
-            {events.map((ev) => {
-              const badge = STATUS_BADGE[ev.status] ?? { color: "gray" as const, label: ev.status };
-              return (
-                <div key={ev.id} className="flex items-start justify-between gap-2 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm">{ev.payload_text ?? JSON.stringify(ev.raw_payload)}</p>
-                    <p className="text-xs text-gray-500">
-                      {new Date(ev.created_at).toLocaleString("en-US")}
-                      {ev.parsed_amount !== null && ` · ${formatIDR(Number(ev.parsed_amount))}`}
-                    </p>
+          <div className="divide-y divide-black/[0.05] max-h-72 overflow-y-auto">
+            {events.map((ev) => (
+              <div
+                key={ev.id}
+                onClick={() => setSelectedEvent(ev)}
+                className="py-2.5 flex items-center justify-between text-xs cursor-pointer hover:bg-black/[0.02] px-2 rounded-xl transition-colors"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="font-mono text-[11px] text-ink truncate">
+                    {ev.payload_text
+                      ? ev.payload_text.slice(0, 80)
+                      : JSON.stringify(ev.raw_payload).slice(0, 80)}
                   </div>
-                  <Badge color={badge.color}>{badge.label}</Badge>
+                  <div className="text-[10px] text-ink-muted mt-0.5">
+                    {new Date(ev.created_at).toLocaleTimeString("en-US")}
+                  </div>
                 </div>
-              );
-            })}
+                <StatusPill
+                  status={ev.status === "matched" ? "completed" : "pending_review"}
+                  label={ev.status}
+                />
+              </div>
+            ))}
           </div>
         )}
-      </Card>
+      </BentoCard>
 
-      {/* Modal Rule */}
-      <Modal open={modalOpen} title={form.id ? "Edit Rule" : "New Rule"} onClose={() => setModalOpen(false)}>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <Field label="Rule name">
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          </Field>
-          <Field label="Pattern (regex, case-insensitive)">
-            <Input
-              value={form.pattern}
-              onChange={(e) => setForm({ ...form, pattern: e.target.value })}
-              placeholder="e.g. dana.*(received|incoming)"
-              required
-            />
-          </Field>
-          <Field label="Product to log">
-            <Select value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })} required>
-              <option value="">— select product —</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </Select>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Payment method">
-              <Select
-                value={form.payment_method}
-                onChange={(e) => setForm({ ...form, payment_method: e.target.value as typeof form.payment_method })}
+      {/* Modal: Add/Edit Rule */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-bento border border-border-hairline shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-black/[0.06]">
+              <div>
+                <h2 className="text-base font-bold text-ink">
+                  {form.id ? "Edit Matching Rule" : "New Webhook Rule"}
+                </h2>
+                <p className="text-xs text-ink-muted">Configure pattern and target product</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="w-7 h-7 rounded-full bg-surface-subtle flex items-center justify-center text-ink"
               >
-                <option value="transfer">Transfer</option>
-                <option value="emoney">E-Money</option>
-                <option value="cash">Cash</option>
-                <option value="other">Other</option>
-              </Select>
-            </Field>
-            <Field label="Priority (lower = first)">
-              <Input
-                type="number"
-                value={form.priority}
-                onChange={(e) => setForm({ ...form, priority: e.target.value })}
-              />
-            </Field>
+                ✕
+              </button>
+            </div>
+
+            {error && <div className="text-xs text-konter font-semibold">{error}</div>}
+
+            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[10px] font-bold text-ink-muted uppercase mb-1">
+                  Rule Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. SeaBank Transfer In"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-subtle border border-border-hairline text-xs font-semibold text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-ink-muted uppercase mb-1">
+                  Regex Pattern
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.pattern}
+                  onChange={(e) => setForm({ ...form, pattern: e.target.value })}
+                  placeholder="e.g. transfer.*berhasil"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-subtle border border-border-hairline text-xs font-mono text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-ink-muted uppercase mb-1">
+                  Assigned Product
+                </label>
+                <select
+                  value={form.product_id}
+                  onChange={(e) => setForm({ ...form, product_id: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-surface-subtle border border-border-hairline text-xs font-semibold text-ink"
+                >
+                  <option value="">— Automatic Review Queue —</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-full text-xs font-semibold text-ink-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-full bg-ink text-white text-xs font-bold hover:bg-black/85"
+                >
+                  Save Rule
+                </button>
+              </div>
+            </form>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.is_active}
-              onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-            />
-            Rule active
-          </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
+        </div>
+      )}
+
+      {/* Modal: Event Payload Inspector */}
+      {selectedEvent && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white rounded-bento border border-border-hairline shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-ink">Webhook Event Payload</h2>
+                <p className="text-xs text-ink-muted">Event ID: {selectedEvent.id}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedEvent(null)}
+                className="w-7 h-7 rounded-full bg-surface-subtle flex items-center justify-center text-ink"
+              >
+                ✕
+              </button>
+            </div>
+            <pre className="p-4 rounded-2xl bg-canvas border border-border-hairline font-mono text-xs text-ink max-h-72 overflow-auto">
+              {JSON.stringify(selectedEvent, null, 2)}
+            </pre>
           </div>
-        </form>
-      </Modal>
+        </div>
+      )}
     </div>
   );
 }
