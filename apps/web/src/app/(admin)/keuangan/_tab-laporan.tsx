@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { FileDown, Save, ChevronDown, ChevronUp } from "lucide-react";
+import { FileSpreadsheet, Save, ChevronDown, ChevronUp, Calendar, Percent, Check } from "lucide-react";
 import { formatIDR } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
 import { useBranch } from "@/lib/branch";
-import { Button, Input, Spinner, EmptyState } from "@/components/ui";
+import { BentoCard, Spinner, EmptyState, Button, Input } from "@/components/ui";
 import { buildReportWorkbook, type DayRow, type ReconData, type CashBookDay } from "@/lib/report-xlsx";
 
 function dayNum(dateStr: string): number {
@@ -24,7 +24,6 @@ const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-
 
 type CashWeekCalc = {
   wi: number;
@@ -77,7 +76,8 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
 
   const load = useCallback(async () => {
     if (!branchId) return;
-    setLoading(true); setError("");
+    setLoading(true);
+    setError("");
     const [reportRes, transitRes, cashBookRes, warungCashBookRes] = await Promise.all([
       supabase().rpc("report_monthly", { p_year: year, p_month: month, p_branch_id: branchId }),
       supabase().rpc("setoran_transit_overview", { p_branch_id: branchId }),
@@ -109,311 +109,555 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
       setMarginSaved(true);
       setTimeout(() => setMarginSaved(false), 2000);
       onMarginSaved();
+    } else {
+      setError(e.message);
     }
-    else setError(e.message);
   }
 
   function handleExport() {
     if (!rows || !branchId) return;
     const branch = (branches as Array<{ id: string; name: string; code: string }>).find((b) => b.id === branchId);
-    buildReportWorkbook({ branchName: branch?.name ?? "cabang", branchCode: branch?.code ?? "cabang", year, month, marginPct, rows, konterCashBook: cashBook, warungCashBook, recon });
+    buildReportWorkbook({
+      branchName: branch?.name ?? "cabang",
+      branchCode: branch?.code ?? "cabang",
+      year,
+      month,
+      marginPct,
+      rows,
+      konterCashBook: cashBook,
+      warungCashBook,
+      recon,
+    });
   }
 
   function setReconField(key: keyof ReconData, val: string | number) {
     setRecon((prev) => ({ ...prev, [key]: val }));
   }
 
-  if (!ready) return <Spinner />;
+  if (!ready) return <div className="p-8 flex justify-center"><Spinner /></div>;
   if (!branchId) return <EmptyState message="Please select a branch first." />;
 
-  const totalWarungOmset   = rows ? rows.reduce((s, r) => s + r.warung_omset, 0) : 0;
+  const totalWarungOmset = rows ? rows.reduce((s, r) => s + r.warung_omset, 0) : 0;
   const totalWarungExpense = rows ? rows.reduce((s, r) => s + r.warung_expense, 0) : 0;
   const totalWarungSetoran = rows ? rows.reduce((s, r) => s + r.warung_setoran, 0) : 0;
-  const totalKonterLaba   = cashBook.reduce((s, r) => s + r.opening, 0);
-  const totalKonterOmset   = rows ? rows.reduce((s, r) => s + r.konter_omset, 0) : 0;
+  const totalKonterLaba = cashBook.reduce((s, r) => s + r.opening, 0);
+  const totalKonterOmset = rows ? rows.reduce((s, r) => s + r.konter_omset, 0) : 0;
   const totalKonterExpense = rows ? rows.reduce((s, r) => s + r.konter_expense, 0) : 0;
   const totalKonterSetoran = rows ? rows.reduce((s, r) => s + r.konter_setoran, 0) : 0;
-  const totalKonterTx      = rows ? rows.reduce((s, r) => s + r.konter_tx, 0) : 0;
-  const labaWarung   = totalWarungOmset * (marginPct / 100);
-  const totalLaba    = labaWarung + totalKonterLaba;
+  const totalKonterTx = rows ? rows.reduce((s, r) => s + r.konter_tx, 0) : 0;
+  const labaWarung = totalWarungOmset * (marginPct / 100);
+  const totalLaba = labaWarung + totalKonterLaba;
   const totalSetoran = totalWarungSetoran + totalKonterSetoran;
-  const activeDays   = rows ? rows.filter(r => r.warung_omset > 0 || r.konter_profit > 0).length : 0;
-  const avgHarian    = activeDays > 0 ? totalWarungOmset / activeDays : 0;
-  const warungCashWeekCalcs   = groupCashBookByWeek(warungCashBook);
-  const totalWarungIn         = warungCashBook.reduce((s, r) => s + r.cash_in, 0);
-  const totalWarungOut        = warungCashBook.reduce((s, r) => s + r.cash_out, 0);
+  const activeDays = rows ? rows.filter(r => r.warung_omset > 0 || r.konter_profit > 0).length : 0;
+  const avgHarian = activeDays > 0 ? totalWarungOmset / activeDays : 0;
+  const warungCashWeekCalcs = groupCashBookByWeek(warungCashBook);
+  const totalWarungIn = warungCashBook.reduce((s, r) => s + r.cash_in, 0);
+  const totalWarungOut = warungCashBook.reduce((s, r) => s + r.cash_out, 0);
   const warungCashOpeningBulan = warungCashBook[0]?.opening ?? 0;
   const warungCashClosingBulan = warungCashBook[warungCashBook.length - 1]?.closing ?? null;
-  const cashWeekCalcs     = groupCashBookByWeek(cashBook);
-  const totalKonterIn     = cashBook.reduce((s, r) => s + r.cash_in, 0);
-  const totalKonterOut    = cashBook.reduce((s, r) => s + r.cash_out, 0);
+  const cashWeekCalcs = groupCashBookByWeek(cashBook);
+  const totalKonterIn = cashBook.reduce((s, r) => s + r.cash_in, 0);
+  const totalKonterOut = cashBook.reduce((s, r) => s + r.cash_out, 0);
 
   return (
-    <div className="space-y-4">
-      {/* Kontrol bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
-        <span className="text-[10px] uppercase tracking-widest text-gray-500">Report</span>
-        <div className="ml-1 flex items-center gap-1">
-          <select
-            value={month}
-            onChange={e => setMonth(Number(e.target.value))}
-            className="border border-gray-300 bg-gray-50 px-2 py-1.5 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
+    <div className="space-y-6">
+      {/* ── Top Controls Bento Bar ── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-white/80 p-3.5 backdrop-blur-md shadow-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5 px-2 py-1 bg-stone-100 rounded-lg text-stone-500 text-xs font-bold uppercase tracking-wider">
+            <Calendar size={13} className="text-stone-400" />
+            <span>Report Period</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <select
+              value={month}
+              onChange={(e) => setMonth(Number(e.target.value))}
+              className="rounded-xl border border-stone-200 bg-stone-50/80 px-3 py-1.5 text-xs font-semibold text-stone-800 focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
+            >
+              {MONTHS.map((m, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              value={year}
+              min={2020}
+              max={2099}
+              onChange={(e) => setYear(Number(e.target.value))}
+              className="w-20 rounded-xl border border-stone-200 bg-stone-50/80 px-2.5 py-1.5 text-xs font-semibold font-mono text-stone-800 text-center focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
+            />
+          </div>
+
+          <div className="h-4 w-px bg-stone-200 mx-1 hidden sm:block" />
+
+          {/* Warung Margin Config */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+              Retail Margin
+            </span>
+            <div className="relative flex items-center">
+              <input
+                type="number"
+                value={marginPct}
+                min={0}
+                max={100}
+                step={0.5}
+                onChange={(e) => onMarginChange(Number(e.target.value))}
+                className="w-16 rounded-xl border border-stone-200 bg-stone-50/80 pl-2 pr-5 py-1.5 text-xs font-semibold font-mono text-stone-800 text-center focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
+              />
+              <span className="absolute right-2 text-xs font-semibold text-stone-400 pointer-events-none">%</span>
+            </div>
+
+            <button
+              onClick={handleSaveMargin}
+              disabled={savingMargin}
+              className={`flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
+                marginSaved
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                  : "border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
+              }`}
+            >
+              {marginSaved ? <Check size={12} className="text-emerald-700" /> : <Save size={12} />}
+              <span>{marginSaved ? "Saved" : savingMargin ? "Saving..." : "Save"}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Export Button */}
+        <div>
+          <button
+            onClick={handleExport}
+            disabled={!rows || rows.length === 0}
+            className="flex items-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2 text-xs font-bold shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {MONTHS.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
-          </select>
-          <Input
-            type="number" value={year} min={2020} max={2099}
-            onChange={e => setYear(Number(e.target.value))}
-            className="w-20 py-1.5 text-xs"
-          />
-        </div>
-        <div className="mx-1 h-4 w-px bg-gray-200" />
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] text-gray-500">Margin</span>
-          <Input
-            type="number" value={marginPct} min={0} max={100} step={0.5}
-            onChange={e => onMarginChange(Number(e.target.value))}
-            className="w-16 py-1.5 text-xs"
-          />
-          <span className="text-xs text-gray-500">%</span>
-          <Button variant="secondary" onClick={handleSaveMargin} disabled={savingMargin} className="py-1.5 text-xs">
-            <Save size={12} />
-            {marginSaved ? "Saved" : "Save"}
-          </Button>
-        </div>
-        <div className="ml-auto">
-          <Button onClick={handleExport} disabled={!rows || rows.length === 0} className="py-1.5 text-xs">
-            <FileDown size={13} />
-            Export XLS
-          </Button>
+            <FileSpreadsheet size={15} className="text-emerald-400" />
+            <span>Export Excel (.xlsx)</span>
+          </button>
         </div>
       </div>
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
-      {loading && <div className="py-6"><Spinner /></div>}
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          {error}
+        </div>
+      )}
+
+      {loading && (
+        <div className="py-12 flex justify-center">
+          <Spinner />
+        </div>
+      )}
 
       {!loading && rows && (
         <>
-          {/* KPI */}
-          <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-100 sm:grid-cols-3">
-            <div className="flex flex-col gap-2 border-l-2 border-l-amber-700 bg-white p-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-amber-700">Warung</p>
-              <div className="grid grid-cols-3 gap-2">
-                <LKpi label="Revenue" value={formatIDR(totalWarungOmset)} sub={`avg ${formatIDR(avgHarian)}/day`} />
-                <LKpi label={`Profit ${marginPct}%`} value={formatIDR(labaWarung)} accent />
-                <LKpi label="Expenses" value={formatIDR(totalWarungExpense)} muted />
+          {/* ── Summary KPI Bento Cards ── */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Warung Card (Forest Green Accent) */}
+            <div className="rounded-2xl border border-stone-200/80 bg-white/80 p-4.5 backdrop-blur-md shadow-xs border-l-4 border-l-warung">
+              <div className="flex items-center justify-between pb-2 border-b border-stone-100">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-warung">
+                  Warung Grocery
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-warung/10 text-warung text-[10px] font-bold font-mono">
+                  {marginPct}% margin
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3">
+                <ReportKpi
+                  label="Revenue"
+                  value={formatIDR(totalWarungOmset)}
+                  sub={`avg ${formatIDR(avgHarian)}/d`}
+                />
+                <ReportKpi
+                  label={`Profit (${marginPct}%)`}
+                  value={formatIDR(labaWarung)}
+                  accent="warung"
+                />
+                <ReportKpi
+                  label="Expenses"
+                  value={formatIDR(totalWarungExpense)}
+                  muted
+                />
               </div>
             </div>
-            <div className="flex flex-col gap-2 border-l-2 border-l-blue-700 bg-white p-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-blue-700">Konter</p>
-              <div className="grid grid-cols-3 gap-2">
-                <LKpi label="Revenue" value={formatIDR(totalKonterOmset)} sub={`${totalKonterTx} tx`} />
-                <LKpi label="Net" value={formatIDR(totalKonterLaba)} accent />
-                <LKpi label="Expenses" value={formatIDR(totalKonterExpense)} muted />
+
+            {/* Konter Card (Terracotta Accent) */}
+            <div className="rounded-2xl border border-stone-200/80 bg-white/80 p-4.5 backdrop-blur-md shadow-xs border-l-4 border-l-konter">
+              <div className="flex items-center justify-between pb-2 border-b border-stone-100">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-konter">
+                  Konter Digital
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-konter/10 text-konter text-[10px] font-bold font-mono">
+                  {totalKonterTx} tx
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3">
+                <ReportKpi
+                  label="Revenue"
+                  value={formatIDR(totalKonterOmset)}
+                  sub={`${totalKonterTx} completed`}
+                />
+                <ReportKpi
+                  label="Net Profit"
+                  value={formatIDR(totalKonterLaba)}
+                  accent="konter"
+                />
+                <ReportKpi
+                  label="Expenses"
+                  value={formatIDR(totalKonterExpense)}
+                  muted
+                />
               </div>
             </div>
-            <div className="flex flex-col gap-2 border-l-2 border-l-gray-500 bg-white p-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Combined</p>
-              <div className="grid grid-cols-3 gap-2">
-                <LKpi label="Total Profit" value={formatIDR(totalLaba)} accent large />
-                <LKpi label="Total Withdrawn" value={formatIDR(totalSetoran)} sub={totalSetoran > 0 ? "taken out" : "none yet"} />
-                <LKpi label="In Transit" value={transitHeld != null ? formatIDR(transitHeld) : "—"} sub="pending to owner" muted />
+
+            {/* Combined Card (Charcoal Accent) */}
+            <div className="rounded-2xl border border-stone-200/80 bg-white/80 p-4.5 backdrop-blur-md shadow-xs border-l-4 border-l-stone-900">
+              <div className="flex items-center justify-between pb-2 border-b border-stone-100">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-stone-900">
+                  Combined Total
+                </span>
+                <span className="text-[11px] font-medium text-stone-400">
+                  Store net
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3">
+                <ReportKpi
+                  label="Total Profit"
+                  value={formatIDR(totalLaba)}
+                  accent="emerald"
+                  large
+                />
+                <ReportKpi
+                  label="Withdrawn"
+                  value={formatIDR(totalSetoran)}
+                  sub={totalSetoran > 0 ? "owner vault" : "none yet"}
+                />
+                <ReportKpi
+                  label="In Transit"
+                  value={transitHeld != null ? formatIDR(transitHeld) : "—"}
+                  sub="pending deposit"
+                  muted
+                />
               </div>
             </div>
           </div>
 
+          {/* ── Dual Cash Flow Bento Cards ── */}
           {rows.length === 0 ? (
-            <EmptyState message="No data for this month." />
+            <div className="py-12 bg-white/70 rounded-2xl border border-stone-200/70 p-6 text-center">
+              <EmptyState message="No transaction or shift data recorded for this month." />
+            </div>
           ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
-              {/* KARTU WARUNG — cash book */}
-              <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-                <div className="flex items-center border-b border-amber-200/60 bg-amber-50 px-4 py-3">
-                  <h2 className="text-[10px] font-bold uppercase tracking-widest text-amber-600">Warung — Grocery</h2>
-                  <span className="ml-2 text-[10px] text-gray-400">Cash flow (from shifts)</span>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* WARUNG CASH BOOK */}
+              <BentoCard variant="frosted" padding="none" className="overflow-hidden">
+                <div className="flex items-center justify-between border-b border-stone-200/70 bg-stone-50/70 px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-warung" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-warung">
+                      Warung — Grocery Cash Flow
+                    </h2>
+                  </div>
+                  <span className="text-[11px] text-stone-400 font-medium">Shift physical drawer</span>
                 </div>
+
                 {warungCashBook.length > 0 && (
-                  <div className="border-b border-gray-200 p-3 space-y-1">
-                    <BKRow label="OPENING BALANCE" value={warungCashOpeningBulan} highlight="neutral" />
-                    <BKRow label="Income (Revenue)" value={totalWarungIn} highlight="plus" />
-                    <BKRow label="− Expenses" value={totalWarungOut} highlight="minus" />
-                    <div className="mt-1 border-t border-gray-300 pt-1.5 flex items-center justify-between">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-gray-700">= Closing Balance</span>
-                      <span className="tabular-nums text-sm font-bold text-amber-700">{formatIDR(warungCashClosingBulan ?? 0)}</span>
+                  <div className="border-b border-stone-200/70 bg-stone-50/30 p-4 space-y-1.5 text-xs">
+                    <CashSummaryRow label="OPENING BALANCE" value={warungCashOpeningBulan} highlight="neutral" />
+                    <CashSummaryRow label="Income (Revenue)" value={totalWarungIn} highlight="plus" />
+                    <CashSummaryRow label="− Expenses" value={totalWarungOut} highlight="minus" />
+                    <div className="mt-2 border-t border-stone-200 pt-2 flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-stone-700">
+                        = Closing Balance
+                      </span>
+                      <span className="font-mono font-bold text-sm text-stone-900">
+                        {formatIDR(warungCashClosingBulan ?? 0)}
+                      </span>
                     </div>
-                    <p className="text-[10px] text-gray-400 pt-0.5">Warung profit (margin {marginPct}%) → see Total Profit strip below.</p>
                   </div>
                 )}
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-500 bg-gray-50">
-                        <LTh>DATE</LTh><LTh right>OPENING</LTh><LTh right>INCOME (REVENUE)</LTh><LTh right>EXPENSES</LTh><LTh right>CLOSING</LTh>
+
+                <div className="overflow-x-auto max-h-[500px]">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead className="sticky top-0 bg-stone-100/90 backdrop-blur-xs z-10 border-b border-stone-200/80">
+                      <tr className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                        <th className="py-2.5 pl-4 pr-2">Date</th>
+                        <th className="py-2.5 px-2 text-right">Opening</th>
+                        <th className="py-2.5 px-2 text-right">Revenue</th>
+                        <th className="py-2.5 px-2 text-right">Expenses</th>
+                        <th className="py-2.5 pr-4 pl-2 text-right">Closing</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {warungCashWeekCalcs.map(wk => (
+                    <tbody className="divide-y divide-stone-100">
+                      {warungCashWeekCalcs.map((wk) => (
                         <React.Fragment key={wk.wi}>
-                          <tr className="bg-gray-100/60">
-                            <td colSpan={5} className="py-1 pl-3 text-[10px] font-semibold uppercase tracking-widest text-gray-600">
-                              M{wk.wi + 1} ({WEEK_RANGES[wk.wi]})
+                          <tr className="bg-stone-200/40">
+                            <td colSpan={5} className="py-1.5 pl-4 text-[10px] font-bold uppercase tracking-widest text-stone-600">
+                              Week {wk.wi + 1} ({WEEK_RANGES[wk.wi]})
                             </td>
                           </tr>
-                          {wk.rows.map(r => {
+                          {wk.rows.map((r) => {
                             const dn = dayNum(r.day);
                             const active = r.cash_in > 0 || r.cash_out > 0;
                             return (
-                              <tr key={r.day} className={`border-b border-gray-200/50 ${active ? "hover:bg-gray-100/60" : "opacity-40"}`}>
-                                <td className="py-1 pl-3 tabular-nums text-gray-500">{dn}</td>
-                                <LTd muted>{formatIDR(r.opening)}</LTd>
-                                <LTd accent>{active && r.cash_in > 0 ? formatIDR(r.cash_in) : <Em />}</LTd>
-                                <LTd warn>{active && r.cash_out > 0 ? formatIDR(r.cash_out) : <Em />}</LTd>
-                                <LTd accent>{formatIDR(r.closing)}</LTd>
+                              <tr
+                                key={r.day}
+                                className={`transition-colors ${
+                                  active ? "hover:bg-stone-50 text-stone-800" : "text-stone-300 opacity-60"
+                                }`}
+                              >
+                                <td className="py-1.5 pl-4 pr-2 font-mono text-stone-500">{dn}</td>
+                                <td className="py-1.5 px-2 text-right font-mono text-stone-500">
+                                  {formatIDR(r.opening)}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono font-medium text-stone-900">
+                                  {active && r.cash_in > 0 ? formatIDR(r.cash_in) : "—"}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-amber-700">
+                                  {active && r.cash_out > 0 ? formatIDR(r.cash_out) : "—"}
+                                </td>
+                                <td className="py-1.5 pr-4 pl-2 text-right font-mono font-semibold text-stone-900">
+                                  {formatIDR(r.closing)}
+                                </td>
                               </tr>
                             );
                           })}
                           {wk.rows.length > 0 && (
-                            <tr className="border-b border-gray-300 bg-white/80">
-                              <td className="py-1 pl-3 text-[10px] uppercase tracking-wider text-gray-500">SUM</td>
-                              <LTd muted small>{formatIDR(wk.opening)}</LTd>
-                              <LTd accent small>{wk.cash_in > 0 ? formatIDR(wk.cash_in) : "—"}</LTd>
-                              <LTd warn small>{wk.cash_out > 0 ? formatIDR(wk.cash_out) : "—"}</LTd>
-                              <LTd accent bold>{formatIDR(wk.closing)}</LTd>
+                            <tr className="bg-stone-50/70 border-t border-stone-200 font-semibold text-[11px]">
+                              <td className="py-1.5 pl-4 text-[10px] uppercase tracking-wider text-stone-500 font-bold">
+                                Sum W{wk.wi + 1}
+                              </td>
+                              <td className="py-1.5 px-2 text-right font-mono text-stone-400">
+                                {formatIDR(wk.opening)}
+                              </td>
+                              <td className="py-1.5 px-2 text-right font-mono text-stone-900">
+                                {wk.cash_in > 0 ? formatIDR(wk.cash_in) : "—"}
+                              </td>
+                              <td className="py-1.5 px-2 text-right font-mono text-amber-700">
+                                {wk.cash_out > 0 ? formatIDR(wk.cash_out) : "—"}
+                              </td>
+                              <td className="py-1.5 pr-4 pl-2 text-right font-mono font-bold text-stone-900">
+                                {formatIDR(wk.closing)}
+                              </td>
                             </tr>
                           )}
                         </React.Fragment>
                       ))}
                     </tbody>
-                    <tfoot className="border-t-2 border-gray-300 bg-gray-50">
+                    <tfoot className="sticky bottom-0 bg-stone-100 border-t-2 border-stone-300 font-bold">
                       <tr>
-                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-gray-600">TOTAL</td>
-                        <LTd muted small>{formatIDR(warungCashOpeningBulan)}</LTd>
-                        <LTd accent small>{formatIDR(totalWarungIn)}</LTd>
-                        <LTd warn small>{formatIDR(totalWarungOut)}</LTd>
-                        <LTd accent bold>{formatIDR(warungCashClosingBulan ?? 0)}</LTd>
-                      </tr>
-                      <tr>
-                        <td className="pb-2 pl-3 text-[10px] uppercase tracking-wider text-amber-700">Warung Profit {marginPct}%</td>
-                        <td /><td /><td />
-                        <td className="pb-2 pr-2 text-right tabular-nums font-semibold text-amber-600">{formatIDR(labaWarung)}</td>
+                        <td className="py-2.5 pl-4 text-[10px] uppercase tracking-wider text-stone-700">
+                          Total Warung
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-xs text-stone-500">
+                          {formatIDR(warungCashOpeningBulan)}
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-xs text-stone-900">
+                          {formatIDR(totalWarungIn)}
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-xs text-amber-700">
+                          {formatIDR(totalWarungOut)}
+                        </td>
+                        <td className="py-2.5 pr-4 pl-2 text-right font-mono text-xs text-warung">
+                          {formatIDR(warungCashClosingBulan ?? 0)}
+                        </td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
-              </div>
+              </BentoCard>
 
-              {/* KARTU KONTER */}
-              <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-                <div className="flex items-center border-b border-blue-200/60 bg-blue-50 px-4 py-3">
-                  <h2 className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Konter — Digital</h2>
-                  <span className="ml-2 text-[10px] text-gray-400">Cash flow (from shifts)</span>
+              {/* KONTER CASH BOOK */}
+              <BentoCard variant="frosted" padding="none" className="overflow-hidden">
+                <div className="flex items-center justify-between border-b border-stone-200/70 bg-stone-50/70 px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-konter" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-konter">
+                      Konter — Digital Services
+                    </h2>
+                  </div>
+                  <span className="text-[11px] text-stone-400 font-medium">Digital transaction margins</span>
                 </div>
+
                 {cashBook.length > 0 && (
-                  <div className="border-b border-gray-200 p-3 space-y-1">
-                    <BKRow label="TOTAL REVENUE" value={totalKonterIn} highlight="plus" />
-                    <BKRow label="− TOTAL EXPENSES" value={totalKonterOut} highlight="minus" />
-                    <BKRow label="TOTAL PROFIT" value={totalKonterLaba} highlight="plus" />
+                  <div className="border-b border-stone-200/70 bg-stone-50/30 p-4 space-y-1.5 text-xs">
+                    <CashSummaryRow label="TOTAL REVENUE" value={totalKonterIn} highlight="plus" />
+                    <CashSummaryRow label="− TOTAL EXPENSES" value={totalKonterOut} highlight="minus" />
+                    <div className="mt-2 border-t border-stone-200 pt-2 flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-stone-700">
+                        = Total Konter Profit
+                      </span>
+                      <span className="font-mono font-bold text-sm text-konter">
+                        {formatIDR(totalKonterLaba)}
+                      </span>
+                    </div>
                   </div>
                 )}
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-gray-200 text-[10px] uppercase tracking-widest text-gray-500 bg-gray-50">
-                        <LTh>DATE</LTh><LTh right>REVENUE</LTh><LTh right>EXPENSES</LTh><LTh right>PROFIT</LTh>
+
+                <div className="overflow-x-auto max-h-[500px]">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead className="sticky top-0 bg-stone-100/90 backdrop-blur-xs z-10 border-b border-stone-200/80">
+                      <tr className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                        <th className="py-2.5 pl-4 pr-2">Date</th>
+                        <th className="py-2.5 px-2 text-right">Revenue</th>
+                        <th className="py-2.5 px-2 text-right">Expenses</th>
+                        <th className="py-2.5 pr-4 pl-2 text-right">Profit</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {cashWeekCalcs.map(wk => {
+                    <tbody className="divide-y divide-stone-100">
+                      {cashWeekCalcs.map((wk) => {
                         const wkLaba = wk.rows.reduce((s, r) => s + r.opening, 0);
                         return (
                           <React.Fragment key={wk.wi}>
-                            <tr className="bg-gray-100/60">
-                              <td colSpan={4} className="py-1 pl-3 text-[10px] font-semibold uppercase tracking-widest text-gray-600">
-                                M{wk.wi + 1} ({WEEK_RANGES[wk.wi]})
+                            <tr className="bg-stone-200/40">
+                              <td colSpan={4} className="py-1.5 pl-4 text-[10px] font-bold uppercase tracking-widest text-stone-600">
+                                Week {wk.wi + 1} ({WEEK_RANGES[wk.wi]})
                               </td>
                             </tr>
-                            {wk.rows.map(r => {
+                            {wk.rows.map((r) => {
                               const dn = dayNum(r.day);
                               const active = r.cash_in > 0 || r.cash_out > 0 || r.opening > 0;
                               return (
-                                <tr key={r.day} className={`border-b border-gray-200/50 ${active ? "hover:bg-gray-100/60" : "opacity-40"}`}>
-                                  <td className="py-1 pl-3 tabular-nums text-gray-500">{dn}</td>
-                                  <LTd accent>{active && r.cash_in > 0 ? formatIDR(r.cash_in) : <Em />}</LTd>
-                                  <LTd warn>{active && r.cash_out > 0 ? formatIDR(r.cash_out) : <Em />}</LTd>
-                                  <LTd accent>{active && r.opening > 0 ? formatIDR(r.opening) : <Em />}</LTd>
+                                <tr
+                                  key={r.day}
+                                  className={`transition-colors ${
+                                    active ? "hover:bg-stone-50 text-stone-800" : "text-stone-300 opacity-60"
+                                  }`}
+                                >
+                                  <td className="py-1.5 pl-4 pr-2 font-mono text-stone-500">{dn}</td>
+                                  <td className="py-1.5 px-2 text-right font-mono font-medium text-stone-900">
+                                    {active && r.cash_in > 0 ? formatIDR(r.cash_in) : "—"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-amber-700">
+                                    {active && r.cash_out > 0 ? formatIDR(r.cash_out) : "—"}
+                                  </td>
+                                  <td className="py-1.5 pr-4 pl-2 text-right font-mono font-semibold text-konter">
+                                    {active && r.opening > 0 ? formatIDR(r.opening) : "—"}
+                                  </td>
                                 </tr>
                               );
                             })}
                             {wk.rows.length > 0 && (
-                              <tr className="border-b border-gray-300 bg-white/80">
-                                <td className="py-1 pl-3 text-[10px] uppercase tracking-wider text-gray-500">SUM</td>
-                                <LTd accent small>{wk.cash_in > 0 ? formatIDR(wk.cash_in) : "—"}</LTd>
-                                <LTd warn small>{wk.cash_out > 0 ? formatIDR(wk.cash_out) : "—"}</LTd>
-                                <LTd accent bold>{wkLaba > 0 ? formatIDR(wkLaba) : "—"}</LTd>
+                              <tr className="bg-stone-50/70 border-t border-stone-200 font-semibold text-[11px]">
+                                <td className="py-1.5 pl-4 text-[10px] uppercase tracking-wider text-stone-500 font-bold">
+                                  Sum W{wk.wi + 1}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-stone-900">
+                                  {wk.cash_in > 0 ? formatIDR(wk.cash_in) : "—"}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-amber-700">
+                                  {wk.cash_out > 0 ? formatIDR(wk.cash_out) : "—"}
+                                </td>
+                                <td className="py-1.5 pr-4 pl-2 text-right font-mono font-bold text-konter">
+                                  {wkLaba > 0 ? formatIDR(wkLaba) : "—"}
+                                </td>
                               </tr>
                             )}
                           </React.Fragment>
                         );
                       })}
                     </tbody>
-                    <tfoot className="border-t-2 border-gray-300 bg-gray-50">
+                    <tfoot className="sticky bottom-0 bg-stone-100 border-t-2 border-stone-300 font-bold">
                       <tr>
-                        <td className="py-2 pl-3 text-[10px] uppercase tracking-wider text-gray-600">TOTAL</td>
-                        <LTd accent small>{formatIDR(totalKonterIn)}</LTd>
-                        <LTd warn small>{formatIDR(totalKonterOut)}</LTd>
-                        <LTd accent bold>{formatIDR(totalKonterLaba)}</LTd>
+                        <td className="py-2.5 pl-4 text-[10px] uppercase tracking-wider text-stone-700">
+                          Total Konter
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-xs text-stone-900">
+                          {formatIDR(totalKonterIn)}
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-xs text-amber-700">
+                          {formatIDR(totalKonterOut)}
+                        </td>
+                        <td className="py-2.5 pr-4 pl-2 text-right font-mono text-xs text-konter">
+                          {formatIDR(totalKonterLaba)}
+                        </td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
-              </div>
+              </BentoCard>
             </div>
           )}
 
-          {/* Total Laba strip */}
-          <div className="flex items-center justify-between rounded-lg border border-blue-200/70 bg-blue-50 px-4 py-3">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-blue-700">
-              Total Profit — {MONTHS[month - 1]} {year}
-            </span>
-            <span className="text-xl font-bold tabular-nums text-blue-600">{formatIDR(totalLaba)}</span>
+          {/* ── Total Profit Spotlight Card ── */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-stone-200/80 bg-white/80 p-5 backdrop-blur-md shadow-xs">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                Total Store Net Profit
+              </p>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Warung grocery margin ({marginPct}%) + Konter digital net margins for {MONTHS[month - 1]} {year}
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-emerald-700">
+                {formatIDR(totalLaba)}
+              </span>
+            </div>
           </div>
 
-          {/* Rekap Kas (opsional) */}
-          <div className="rounded-lg border border-gray-200 bg-white">
+          {/* ── Optional Cash Reconciliation Drawer ── */}
+          <div className="rounded-2xl border border-stone-200/80 bg-white/80 backdrop-blur-md shadow-xs overflow-hidden">
             <button
-              onClick={() => setShowRecon(v => !v)}
-              className="flex w-full items-center justify-between px-3 py-2"
+              onClick={() => setShowRecon((v) => !v)}
+              className="flex w-full items-center justify-between p-4 text-left hover:bg-stone-50/70 transition-colors"
             >
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
-                Cash Summary <span className="text-gray-300">(optional · for OLD-FORMAT export)</span>
-              </span>
-              {showRecon ? <ChevronUp size={14} className="text-gray-500" /> : <ChevronDown size={14} className="text-gray-500" />}
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-800">
+                  Cash Reconciliation Fields
+                </span>
+                <span className="text-[11px] text-stone-400 ml-2">
+                  (optional · exported into legacy accounting spreadsheets)
+                </span>
+              </div>
+              <div className="h-6 w-6 rounded-lg bg-stone-100 flex items-center justify-center text-stone-600">
+                {showRecon ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </div>
             </button>
+
             {showRecon && (
-              <div className="grid grid-cols-3 gap-2 border-t border-gray-200 px-3 py-3 sm:grid-cols-5">
-                {(
-                  [
-                    { key: "setoran", label: "Setoran" }, { key: "bpk", label: "BPK" },
-                    { key: "karyawan", label: "Karyawan" }, { key: "pinjaman", label: "Pinjaman" },
-                    { key: "sisa", label: "Sisa" }, { key: "setbpk", label: "SETBPK" },
-                    { key: "tf", label: "Transfer" }, { key: "kary2", label: "Kary (kanan)" },
-                    { key: "sisa2", label: "Sisa 2" },
-                  ] as { key: keyof ReconData; label: string }[]
-                ).map(({ key, label }) => (
-                  <label key={key} className="block">
-                    <span className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">{label}</span>
-                    <Input
-                      type="number"
-                      value={(recon[key] as number) || ""}
-                      onChange={e => setReconField(key, Number(e.target.value))}
-                      className="py-1.5 text-xs"
-                    />
-                  </label>
-                ))}
-                <div className="col-span-3 sm:col-span-5">
+              <div className="border-t border-stone-100 p-4 space-y-3 bg-stone-50/40">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  {(
+                    [
+                      { key: "setoran", label: "Setoran" },
+                      { key: "bpk", label: "BPK" },
+                      { key: "karyawan", label: "Karyawan" },
+                      { key: "pinjaman", label: "Pinjaman" },
+                      { key: "sisa", label: "Sisa" },
+                      { key: "setbpk", label: "SETBPK" },
+                      { key: "tf", label: "Transfer" },
+                      { key: "kary2", label: "Karyawan 2" },
+                      { key: "sisa2", label: "Sisa 2" },
+                    ] as { key: keyof ReconData; label: string }[]
+                  ).map(({ key, label }) => (
+                    <label key={key} className="block">
+                      <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                        {label}
+                      </span>
+                      <input
+                        type="number"
+                        value={(recon[key] as number) || ""}
+                        onChange={(e) => setReconField(key, Number(e.target.value))}
+                        className="w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-stone-800 focus:border-stone-900 focus:outline-none"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <div>
                   <label className="block">
-                    <span className="mb-0.5 block text-[10px] uppercase tracking-widest text-gray-400">Notes</span>
-                    <Input value={recon.catatan} onChange={e => setReconField("catatan", e.target.value)} className="py-1.5 text-xs" />
+                    <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                      Additional Reconciliation Notes
+                    </span>
+                    <input
+                      value={recon.catatan}
+                      onChange={(e) => setReconField("catatan", e.target.value)}
+                      placeholder="e.g. Catatan penyesuaian kas bulan ini"
+                      className="w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 focus:border-stone-900 focus:outline-none"
+                    />
                   </label>
                 </div>
               </div>
@@ -425,52 +669,74 @@ export function TabLaporan({ marginPct, onMarginChange, onMarginSaved }: TabLapo
   );
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// ── Sub-components ──────────────────────────────────────────────────────────
 
-function LTh({ children, right }: { children: React.ReactNode; right?: boolean }) {
-  return (
-    <th className={`py-2 ${right ? "pr-2 text-right" : "pl-3 text-left"} text-[10px] uppercase tracking-wider text-gray-500`}>
-      {children}
-    </th>
-  );
-}
-
-function LTd({ children, muted, warn, accent, bold, small }: {
-  children: React.ReactNode; muted?: boolean; warn?: boolean; accent?: boolean; bold?: boolean; small?: boolean;
+function CashSummaryRow({
+  label,
+  value,
+  highlight,
+}: {
+  label: string;
+  value: number;
+  highlight: "plus" | "minus" | "neutral";
 }) {
-  const color = warn ? "text-amber-600/70" : accent ? "text-blue-700" : muted ? "text-gray-400" : "text-gray-800";
-  return (
-    <td className={`py-1 pr-2 text-right tabular-nums ${color} ${bold ? "font-bold" : ""} ${small ? "text-[10px]" : ""}`}>
-      {children}
-    </td>
-  );
-}
-
-function Em() {
-  return <span className="text-gray-200">—</span>;
-}
-
-function BKRow({ label, value, highlight }: { label: string; value: number; highlight: "plus" | "minus" | "neutral" }) {
-  const valColor = highlight === "plus" ? "text-gray-900" : highlight === "minus" ? "text-amber-600" : "text-gray-700";
+  const valColor =
+    highlight === "plus"
+      ? "text-stone-900 font-semibold"
+      : highlight === "minus"
+      ? "text-amber-700 font-semibold"
+      : "text-stone-700 font-medium";
   const prefix = highlight === "plus" ? "+" : highlight === "minus" ? "−" : "";
   return (
     <div className="flex items-baseline justify-between">
-      <span className="text-[10px] text-gray-500">{label}</span>
-      <span className={`tabular-nums text-sm font-semibold ${valColor}`}>{prefix}{formatIDR(value)}</span>
+      <span className="text-[11px] text-stone-500 font-medium">{label}</span>
+      <span className={`font-mono text-xs tabular-nums ${valColor}`}>
+        {prefix}{formatIDR(value)}
+      </span>
     </div>
   );
 }
 
-function LKpi({ label, value, sub, accent, muted, large }: {
-  label: string; value: string; sub?: string; accent?: boolean; muted?: boolean; large?: boolean;
+function ReportKpi({
+  label,
+  value,
+  sub,
+  accent,
+  muted,
+  large,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  accent?: "warung" | "konter" | "emerald";
+  muted?: boolean;
+  large?: boolean;
 }) {
+  const accentColor =
+    accent === "warung"
+      ? "text-warung"
+      : accent === "konter"
+      ? "text-konter"
+      : accent === "emerald"
+      ? "text-emerald-700"
+      : muted
+      ? "text-stone-400"
+      : "text-stone-900";
+
   return (
-    <div>
-      <p className="text-[10px] uppercase tracking-widest text-gray-500">{label}</p>
-      <p className={`tabular-nums font-semibold leading-tight ${large ? "text-base" : "text-sm mt-0.5"} ${accent ? "text-blue-600" : muted ? "text-gray-500" : "text-gray-900"}`}>
-        {value}
-      </p>
-      {sub && <p className="text-[10px] text-gray-400">{sub}</p>}
+    <div className="flex sm:flex-col justify-between sm:justify-start items-baseline sm:items-start gap-1 py-1 sm:py-0 border-b border-stone-100/70 sm:border-0 last:border-0">
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+          {label}
+        </p>
+        {sub && <p className="text-[10px] text-stone-400 mt-0.5 font-medium hidden sm:block">{sub}</p>}
+      </div>
+      <div className="text-right sm:text-left">
+        <p className={`font-mono font-bold leading-tight ${large ? "text-base sm:text-lg" : "text-xs sm:text-sm"} ${accentColor}`}>
+          {value}
+        </p>
+        {sub && <p className="text-[10px] text-stone-400 mt-0.5 font-medium sm:hidden">{sub}</p>}
+      </div>
     </div>
   );
 }
