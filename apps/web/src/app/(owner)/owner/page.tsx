@@ -2,12 +2,36 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
 } from "recharts";
 import { formatIDR } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
-import { Card, Spinner } from "@/components/ui";
-import { X, TrendingUp } from "lucide-react";
+import {
+  BentoCard,
+  KpiStrip,
+  StatusPill,
+  Spinner,
+  formatShortIDR,
+  RapportChartTooltip,
+  RAPPORT_CHART_COLORS,
+} from "@/components/ui";
+import {
+  X,
+  TrendingUp,
+  Store,
+  Wallet,
+  ShoppingBag,
+  Smartphone,
+  Trophy,
+  Building2,
+  Shield,
+  ArrowRight,
+} from "lucide-react";
 
 type BranchRow = {
   branch_id: string;
@@ -59,299 +83,476 @@ export default function OwnerPage() {
   const monthLabel = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
   const daysElapsed = Math.max(1, now.getDate());
 
-  const [overview, setOverview] = useState<BranchRow[] | null>(null);
-  const [series, setSeries] = useState<RevenueRow[]>([]);
-  const [segments, setSegments] = useState<SegRow[]>([]);
-  const [selectedBranch, setSelectedBranch] = useState<BranchRow | null>(null);
-  const [drilldown, setDrilldown] = useState<DrilldownData | null>(null);
-  const [drillLoading, setDrillLoading] = useState(false);
+  const [branches, setBranches] = useState<BranchRow[] | null>(null);
+  const [globalSeries, setGlobalSeries] = useState<RevenueRow[]>([]);
+  const [globalSegs, setGlobalSegs] = useState<SegRow[]>([]);
+  const [globalLeaderboard, setGlobalLeaderboard] = useState<LeaderboardRow[]>([]);
+  const [drilldownBranch, setDrilldownBranch] = useState<BranchRow | null>(null);
+  const [drilldownData, setDrilldownData] = useState<DrilldownData | null>(null);
+  const [drilldownLoading, setDrilldownLoading] = useState(false);
 
   const load = useCallback(async () => {
     const sb = supabase();
-    const [overviewRes, seriesRes, segRes] = await Promise.all([
-      sb.rpc("branch_overview", { p_from: monthStart.toISOString(), p_to: tomorrow.toISOString() }),
-      sb.rpc("revenue_series", { p_from: thirtyDaysAgo.toISOString(), p_to: tomorrow.toISOString() }),
-      sb.rpc("segment_summary", { p_from: monthStart.toISOString(), p_to: tomorrow.toISOString() }),
-    ]);
-    setOverview((overviewRes.data as BranchRow[]) ?? []);
-    setSeries((seriesRes.data as RevenueRow[]) ?? []);
-    setSegments((segRes.data as SegRow[]) ?? []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  async function handleBranchClick(branch: BranchRow) {
-    setSelectedBranch(branch);
-    setDrilldown(null);
-    setDrillLoading(true);
-    const sb = supabase();
-    const [seriesRes, lbRes] = await Promise.all([
+    const [bRes, sRes, segRes, lbRes] = await Promise.all([
+      sb.rpc("branch_overview", {
+        p_from: monthStart.toISOString(),
+        p_to: tomorrow.toISOString(),
+      }),
       sb.rpc("revenue_series", {
         p_from: thirtyDaysAgo.toISOString(),
         p_to: tomorrow.toISOString(),
-        p_branch_id: branch.branch_id,
+      }),
+      sb.rpc("segment_summary", {
+        p_from: monthStart.toISOString(),
+        p_to: tomorrow.toISOString(),
       }),
       sb.rpc("shift_leaderboard", {
         p_from: monthStart.toISOString(),
         p_to: tomorrow.toISOString(),
-        p_branch_id: branch.branch_id,
       }),
     ]);
-    setDrilldown({
-      series: (seriesRes.data as RevenueRow[]) ?? [],
-      leaderboard: (lbRes.data as LeaderboardRow[]) ?? [],
-    });
-    setDrillLoading(false);
+    setBranches((bRes.data as BranchRow[]) ?? []);
+    setGlobalSeries((sRes.data as RevenueRow[]) ?? []);
+    setGlobalSegs((segRes.data as SegRow[]) ?? []);
+    setGlobalLeaderboard((lbRes.data as LeaderboardRow[]) ?? []);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const openDrilldown = useCallback(
+    async (branch: BranchRow) => {
+      setDrilldownBranch(branch);
+      setDrilldownData(null);
+      setDrilldownLoading(true);
+      const sb = supabase();
+      const [sRes, lbRes] = await Promise.all([
+        sb.rpc("revenue_series", {
+          p_from: thirtyDaysAgo.toISOString(),
+          p_to: tomorrow.toISOString(),
+          p_branch_id: branch.branch_id,
+        }),
+        sb.rpc("shift_leaderboard", {
+          p_from: monthStart.toISOString(),
+          p_to: tomorrow.toISOString(),
+          p_branch_id: branch.branch_id,
+        }),
+      ]);
+      setDrilldownData({
+        series: (sRes.data as RevenueRow[]) ?? [],
+        leaderboard: (lbRes.data as LeaderboardRow[]) ?? [],
+      });
+      setDrilldownLoading(false);
+    },
+    [thirtyDaysAgo, tomorrow, monthStart]
+  );
+
+  const closeDrilldown = () => {
+    setDrilldownBranch(null);
+    setDrilldownData(null);
+  };
+
+  if (!branches) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Spinner />
+      </div>
+    );
   }
 
-  if (!overview) return <div className="flex h-64 items-center justify-center"><Spinner /></div>;
+  const totalRevenue = branches.reduce((s, b) => s + Number(b.revenue), 0);
+  const totalProfit = branches.reduce((s, b) => s + Number(b.net_profit), 0);
+  const totalWarung = branches.reduce((s, b) => s + Number(b.warung_revenue), 0);
+  const totalKonter = branches.reduce((s, b) => s + Number(b.konter_revenue), 0);
+  const totalPending = branches.reduce((s, b) => s + Number(b.pending_count), 0);
+  const avgDaily = daysElapsed > 0 ? totalRevenue / daysElapsed : 0;
 
-  const totalRevenue = overview.reduce((s, b) => s + Number(b.revenue), 0);
-  const totalProfit = overview.reduce((s, b) => s + Number(b.net_profit), 0);
-  const totalTx = overview.reduce((s, b) => s + Number(b.tx_count), 0);
-  const avgDaily = totalRevenue / daysElapsed;
+  const warungPct = totalRevenue > 0 ? Math.round((totalWarung / totalRevenue) * 100) : 50;
+  const konterPct = 100 - warungPct;
 
-  // TERATAS = cabang dengan rata-rata harian tertinggi
-  const topBranchId = overview.length > 0
-    ? [...overview].sort((a, b) => avgHarian(b) - avgHarian(a)).find(b => avgHarian(b) > 0)?.branch_id ?? null
-    : null;
-
-  const warungRow = segments.find((s) => s.segment === "warung");
-  const konterRow = segments.find((s) => s.segment === "konter");
+  const sorted = [...branches].sort((a, b) => Number(b.revenue) - Number(a.revenue));
+  const topBranch = sorted[0];
 
   return (
-    <div className="space-y-5 mx-auto max-w-5xl">
-      <div className="flex items-baseline gap-3">
-        <h1 className="text-lg font-bold tracking-tight">LAPORAN OWNER</h1>
-        <span className="text-xs font-semibold uppercase tracking-widest text-amber-600">{monthLabel}</span>
-      </div>
-
-      {/* ── Kartu per warung (FOKUS UTAMA, di atas) ── */}
-      <div>
-        <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-gray-600">
-          Performa per Toko — {monthLabel}
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {overview.map((b) => {
-            const isTop = b.branch_id === topBranchId;
-            const isSelected = selectedBranch?.branch_id === b.branch_id;
-            return (
-              <button
-                key={b.branch_id}
-                onClick={() => handleBranchClick(b)}
-                className={`w-full rounded-lg text-left border p-4 transition-colors hover:border-amber-500/50 hover:bg-gray-50 ${
-                  isSelected
-                    ? "border-amber-500 bg-amber-500/5"
-                    : "border-gray-200 bg-white"
-                }`}
-              >
-                {/* Header kartu */}
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold leading-tight">{b.branch_name}</p>
-                    <p className="text-[10px] uppercase tracking-widest text-gray-500">{b.branch_code}</p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    {isTop && (
-                      <span className="flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-600">
-                        <TrendingUp size={9} />
-                        TERATAS
-                      </span>
-                    )}
-                    {Number(b.active_shift_count) > 0 && (
-                      <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-blue-600">
-                        {Number(b.active_shift_count)} SHIFT AKTIF
-                      </span>
-                    )}
-                    {Number(b.pending_count) > 0 && (
-                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600">
-                        {Number(b.pending_count)} PENDING
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Angka utama: rata-rata harian */}
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">Rata-rata / Hari</p>
-                <p className="mt-0.5 font-mono text-xl font-bold tabular-nums">{formatIDR(avgHarian(b))}</p>
-                <p className="mt-1 text-xs text-blue-600">
-                  Bersih bulan ini {formatIDR(Number(b.net_profit))}
-                </p>
-
-                {/* Mini split warung/konter dalam omset */}
-                <div className="mt-2 grid grid-cols-2 gap-x-3 text-[11px] text-gray-500">
-                  <span>Warung: <span className="text-gray-700">{formatIDR(Number(b.warung_revenue))}</span></span>
-                  <span>Konter: <span className="text-gray-700">{formatIDR(Number(b.konter_revenue))}</span></span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── Panel drill-down (muncul saat kartu dipencet) ── */}
-      {selectedBranch && (
-        <div className="rounded-lg border border-amber-500/30 bg-white p-4">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-bold">{selectedBranch.branch_name}</h2>
-              <p className="text-[10px] uppercase tracking-widest text-gray-500">Detail 30 hari terakhir</p>
-            </div>
-            <button
-              onClick={() => { setSelectedBranch(null); setDrilldown(null); }}
-              className="p-1 text-gray-500 hover:text-gray-800"
-            >
-              <X size={16} />
-            </button>
+    <div className="space-y-5 animate-in fade-in duration-150">
+      {/* Top Hero Row */}
+      <section className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pt-1">
+        <div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em] text-ink">
+              Owner Network Overview
+            </h1>
+            <span className="px-3 py-1 rounded-full bg-ink text-target text-[11px] font-bold border border-target/30">
+              Read-Only Global
+            </span>
           </div>
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Network-wide consolidation · {monthLabel} ({daysElapsed} days elapsed)
+          </p>
+        </div>
 
-          {drillLoading ? (
-            <div className="flex h-32 items-center justify-center"><Spinner /></div>
-          ) : drilldown ? (
-            <div className="space-y-4">
-              {/* Omset penuh */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <StatCard label="Pendapatan bulan ini" value={formatIDR(Number(selectedBranch.revenue))} />
-                <StatCard label="Laba bersih" value={formatIDR(Number(selectedBranch.net_profit))} accent="blue" />
-                <StatCard label="Saldo dompet" value={formatIDR(Number(selectedBranch.wallet_balance))}
-                  warn={Number(selectedBranch.wallet_balance) < LOW_WALLET_THRESHOLD} />
-                <StatCard label="Shift aktif" value={String(Number(selectedBranch.active_shift_count))} />
+        {/* 3-Item KPI Strip */}
+        <KpiStrip
+          items={[
+            {
+              id: "tot-rev",
+              label: "Network Revenue",
+              value: formatShortIDR(totalRevenue),
+              icon: <Wallet className="w-4 h-4" />,
+              iconBg: "canvas",
+              iconColor: "ink",
+              delta: { text: `Profit ${formatShortIDR(totalProfit)}`, tone: "positive" },
+            },
+            {
+              id: "warung-rev",
+              label: "Warung Retail",
+              value: formatShortIDR(totalWarung),
+              icon: <ShoppingBag className="w-4 h-4" />,
+              iconBg: "warung-soft",
+              iconColor: "warung",
+              delta: { text: `${warungPct}%`, tone: "positive" },
+            },
+            {
+              id: "konter-rev",
+              label: "Konter Digital",
+              value: formatShortIDR(totalKonter),
+              icon: <Smartphone className="w-4 h-4" />,
+              iconBg: "konter-soft",
+              iconColor: "konter",
+              delta: { text: `${konterPct}%`, tone: "neutral" },
+            },
+          ]}
+        />
+      </section>
+
+      {/* Row 1: Cross-Branch Comparison Bento Cards */}
+      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {branches.map((b) => {
+          const isTop = topBranch && b.branch_id === topBranch.branch_id && Number(b.revenue) > 0;
+          const avgD = avgHarian(b);
+          const walletLow = Number(b.wallet_balance) < LOW_WALLET_THRESHOLD;
+
+          return (
+            <BentoCard
+              key={b.branch_id}
+              variant={isTop ? "charcoal" : "frosted"}
+              padding="md"
+              className="flex flex-col justify-between cursor-pointer transition-transform hover:-translate-y-1"
+            >
+              <div onClick={() => openDrilldown(b)}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-base font-bold ${isTop ? "text-white" : "text-ink"}`}>
+                        {b.branch_name}
+                      </span>
+                      {isTop && (
+                        <span className="flex items-center gap-0.5 rounded-full bg-target text-ink px-2 py-0.5 text-[9px] font-extrabold">
+                          <TrendingUp size={9} /> TOP
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`text-[10px] font-mono uppercase tracking-wider ${
+                        isTop ? "text-white/60" : "text-ink-muted"
+                      }`}
+                    >
+                      {b.branch_code}
+                    </span>
+                  </div>
+
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      Number(b.active_shift_count) > 0
+                        ? "bg-warung-soft text-warung-ink"
+                        : "bg-black/10 text-ink-muted"
+                    }`}
+                  >
+                    {b.active_shift_count} Active Shift
+                  </span>
+                </div>
+
+                <div className="mt-4">
+                  <div
+                    className={`text-2xl font-extrabold idr-num ${
+                      isTop ? "text-white" : "text-ink"
+                    }`}
+                  >
+                    {formatIDR(Number(b.revenue))}
+                  </div>
+                  <div
+                    className={`text-xs mt-0.5 ${
+                      isTop ? "text-white/70" : "text-ink-muted"
+                    }`}
+                  >
+                    Net profit: <b className="font-semibold">{formatIDR(Number(b.net_profit))}</b>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-black/[0.06]">
+                  <div>
+                    <span
+                      className={`block text-[10px] font-bold uppercase ${
+                        isTop ? "text-white/60" : "text-ink-muted"
+                      }`}
+                    >
+                      Warung Retail
+                    </span>
+                    <span className="font-bold idr-num text-xs text-warung">
+                      {formatShortIDR(Number(b.warung_revenue))}
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      className={`block text-[10px] font-bold uppercase ${
+                        isTop ? "text-white/60" : "text-ink-muted"
+                      }`}
+                    >
+                      Konter Digital
+                    </span>
+                    <span className="font-bold idr-num text-xs text-konter">
+                      {formatShortIDR(Number(b.konter_revenue))}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              {/* Chart cabang */}
+              <div className="mt-4 pt-3 border-t border-black/[0.06] flex items-center justify-between text-xs">
+                <span className={isTop ? "text-white/70" : "text-ink-muted"}>
+                  Wallet: {formatShortIDR(Number(b.wallet_balance))}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openDrilldown(b)}
+                  className={`font-bold inline-flex items-center gap-1 ${
+                    isTop ? "text-target hover:underline" : "text-ink hover:text-warung"
+                  }`}
+                >
+                  Drill down <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </BentoCard>
+          );
+        })}
+      </section>
+
+      {/* Row 2: 12-Column Asymmetric Spline + Segment Mix */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        {/* Left 7 cols: 30-Day Revenue Spline */}
+        <div className="xl:col-span-7">
+          <BentoCard variant="frosted" padding="md">
+            <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-600">Tren 30 Hari</p>
-                <div className="h-40">
+                <h2 className="text-base font-bold text-ink">Network Revenue Trend (30 Days)</h2>
+                <div className="flex items-center gap-3 mt-1 text-xs text-ink-muted">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <span className="w-2.5 h-2.5 rounded-full bg-warung" />
+                    Gross Revenue
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <span className="w-2.5 h-2.5 rounded-full bg-konter" />
+                    Net Profit
+                  </span>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-surface-subtle text-ink font-mono text-xs font-bold">
+                {globalSeries.length} Days
+              </span>
+            </div>
+
+            <div className="h-64 w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={globalSeries}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="ownerRevGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={RAPPORT_CHART_COLORS.warung} stopOpacity={0.24} />
+                      <stop offset="95%" stopColor={RAPPORT_CHART_COLORS.warung} stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis
+                    dataKey="day"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: RAPPORT_CHART_COLORS.muted, fontSize: 10 }}
+                    tickFormatter={(d: string) => d.slice(5).replace("-", "/")}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: RAPPORT_CHART_COLORS.muted, fontSize: 10 }}
+                    tickFormatter={(v) => formatShortIDR(v)}
+                  />
+                  <Tooltip content={<RapportChartTooltip />} />
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    name="Revenue"
+                    stroke={RAPPORT_CHART_COLORS.warung}
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#ownerRevGrad)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="net_profit"
+                    name="Net Profit"
+                    stroke={RAPPORT_CHART_COLORS.konter}
+                    strokeWidth={2}
+                    strokeDasharray="5 4"
+                    fillOpacity={0}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </BentoCard>
+        </div>
+
+        {/* Right 5 cols: Segment Mix & Network Shift Leaderboard */}
+        <div className="xl:col-span-5 flex flex-col gap-5">
+          {/* Segment Mix */}
+          <BentoCard variant="frosted" padding="sm" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-ink-muted">Segment Contribution</span>
+              <span className="text-xs font-bold idr-num text-ink">
+                {warungPct}% Warung / {konterPct}% Konter
+              </span>
+            </div>
+            <div className="w-full h-4 rounded-full bg-[#EFECE4] overflow-hidden flex">
+              <div style={{ width: `${warungPct}%` }} className="bg-warung h-full transition-all" />
+              <div style={{ width: `${konterPct}%` }} className="bg-konter h-full transition-all" />
+            </div>
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="text-warung">Warung: {formatShortIDR(totalWarung)}</span>
+              <span className="text-konter">Konter: {formatShortIDR(totalKonter)}</span>
+            </div>
+          </BentoCard>
+
+          {/* Network Shift Leaderboard */}
+          <BentoCard variant="frosted" padding="md" className="flex-1 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Trophy size={16} className="text-target" />
+                <h3 className="text-sm font-bold text-ink">Network Staff Leaderboard</h3>
+              </div>
+              <span className="text-[11px] font-semibold text-ink-muted">{monthLabel}</span>
+            </div>
+
+            <div className="space-y-2.5 max-h-52 overflow-y-auto">
+              {globalLeaderboard.slice(0, 5).map((row, i) => (
+                <div key={row.staff_id} className="flex items-center justify-between text-xs py-1">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] ${
+                        i === 0
+                          ? "bg-ink text-target"
+                          : i === 1
+                          ? "bg-neutral-soft text-ink"
+                          : "bg-surface-subtle text-ink-muted"
+                      }`}
+                    >
+                      {i + 1}
+                    </span>
+                    <span className="font-semibold text-ink">{row.display_name}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-extrabold idr-num text-ink">
+                      {formatShortIDR(Number(row.total_sales))}
+                    </span>
+                    <span className="text-[10px] text-ink-muted block">{row.shift_count} shifts</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </BentoCard>
+        </div>
+      </section>
+
+      {/* Drilldown Modal */}
+      {drilldownBranch && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-white rounded-bento border border-border-hairline shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-extrabold text-ink tracking-tight">
+                  {drilldownBranch.branch_name} ({drilldownBranch.branch_code})
+                </h2>
+                <p className="text-xs text-ink-muted">Branch performance drilldown · {monthLabel}</p>
+              </div>
+              <button
+                type="button"
+                onClick={closeDrilldown}
+                className="w-8 h-8 rounded-full bg-surface-subtle flex items-center justify-center text-ink hover:bg-[#EAE5DA]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {drilldownLoading ? (
+              <div className="py-12 flex justify-center">
+                <Spinner />
+              </div>
+            ) : drilldownData ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="p-3 rounded-2xl bg-surface-subtle">
+                    <div className="text-[10px] font-bold text-ink-muted uppercase">Revenue</div>
+                    <div className="text-base font-extrabold idr-num text-ink mt-0.5">
+                      {formatIDR(Number(drilldownBranch.revenue))}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-surface-subtle">
+                    <div className="text-[10px] font-bold text-ink-muted uppercase">Net Profit</div>
+                    <div className="text-base font-extrabold idr-num text-ink mt-0.5">
+                      {formatIDR(Number(drilldownBranch.net_profit))}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-surface-subtle">
+                    <div className="text-[10px] font-bold text-ink-muted uppercase">Transactions</div>
+                    <div className="text-base font-extrabold idr-num text-ink mt-0.5">
+                      {drilldownBranch.tx_count}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="h-48 w-full min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={drilldown.series} margin={{ top: 5, right: 5, left: 5, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E4E6EB" vertical={false} />
-                      <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#65676B" }} stroke="#DCDFE4"
-                        tickFormatter={(d: string) => d.slice(5).replace("-", "/")} />
-                      <YAxis tick={{ fontSize: 10, fill: "#65676B" }} stroke="#DCDFE4" width={68}
-                        tickFormatter={(v: number) => v >= 1000 ? `${Math.round(v / 1000)}rb` : String(v)} />
-                      <Tooltip
-                        contentStyle={{ backgroundColor: "#FFFFFF", border: "1px solid #DCDFE4", borderRadius: 8, color: "#050505" }}
-                        formatter={(value, name) => [formatIDR(Number(value)), name === "revenue" ? "Pendapatan" : "Bersih"]}
-                        labelFormatter={(d) => `Tanggal ${d}`}
+                    <AreaChart
+                      data={drilldownData.series}
+                      margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                    >
+                      <XAxis
+                        dataKey="day"
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fill: RAPPORT_CHART_COLORS.muted, fontSize: 10 }}
+                        tickFormatter={(d: string) => d.slice(5).replace("-", "/")}
                       />
-                      <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="transparent" />
-                      <Area type="monotone" dataKey="net_profit" stroke="#1877F2" strokeWidth={2} fill="transparent" />
+                      <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fill: RAPPORT_CHART_COLORS.muted, fontSize: 10 }}
+                        tickFormatter={(v) => formatShortIDR(v)}
+                      />
+                      <Tooltip content={<RapportChartTooltip />} />
+                      <Area
+                        type="monotone"
+                        dataKey="revenue"
+                        stroke={RAPPORT_CHART_COLORS.warung}
+                        strokeWidth={2}
+                        fill={RAPPORT_CHART_COLORS.warungFill}
+                      />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
               </div>
-
-              {/* Leaderboard */}
-              {drilldown.leaderboard.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-600">
-                    Ranking Staff — {monthLabel}
-                  </p>
-                  <div className="divide-y divide-gray-200 border border-gray-200">
-                    {drilldown.leaderboard.map((row, i) => (
-                      <div key={row.staff_id} className="flex items-center gap-3 px-3 py-2">
-                        <span className="w-5 text-center text-xs font-bold text-gray-500">#{i + 1}</span>
-                        <span className="flex-1 text-sm font-medium">{row.display_name}</span>
-                        <span className="font-mono text-sm tabular-nums">{formatIDR(Number(row.total_sales))}</span>
-                        <span className="w-14 text-right text-xs text-gray-500">{Number(row.total_tx)} tx</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       )}
-
-      {/* ── Ringkasan semua warung (di bawah, ringkas) ── */}
-      <div className="border-t border-gray-200 pt-5">
-        <h2 className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-gray-500">
-          Ringkasan Semua Warung — {monthLabel}
-        </h2>
-
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Pendapatan bulan ini" value={formatIDR(totalRevenue)} />
-          <StatCard label="Laba bersih bulan ini" value={formatIDR(totalProfit)} accent="blue" />
-          <StatCard label="Rata-rata omset/hari" value={formatIDR(avgDaily)} />
-          <StatCard label="Total transaksi" value={String(totalTx)} sub="bulan ini" />
-        </div>
-
-        <Card title="Tren Pendapatan 30 Hari (Semua Warung)" className="mt-3">
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={series} margin={{ top: 5, right: 5, left: 5, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="ownerRev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#f59e0b" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#f59e0b" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E4E6EB" vertical={false} />
-                <XAxis
-                  dataKey="day"
-                  tick={{ fontSize: 10, fill: "#65676B" }}
-                  stroke="#DCDFE4"
-                  tickFormatter={(d: string) => d.slice(5).replace("-", "/")}
-                />
-                <YAxis
-                  tick={{ fontSize: 10, fill: "#65676B" }}
-                  stroke="#DCDFE4"
-                  width={68}
-                  tickFormatter={(v: number) => v >= 1000 ? `${Math.round(v / 1000)}rb` : String(v)}
-                />
-                <Tooltip
-                  contentStyle={{ backgroundColor: "#FFFFFF", border: "1px solid #DCDFE4", borderRadius: 8, color: "#050505" }}
-                  labelStyle={{ color: "#65676B" }}
-                  formatter={(value, name) => [formatIDR(Number(value)), name === "revenue" ? "Pendapatan" : "Bersih"]}
-                  labelFormatter={(d) => `Tanggal ${d}`}
-                />
-                <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="url(#ownerRev)" />
-                <Area type="monotone" dataKey="net_profit" stroke="#1877F2" strokeWidth={2} fill="transparent" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {(["warung", "konter"] as const).map((seg) => {
-            const row = seg === "warung" ? warungRow : konterRow;
-            return (
-              <div key={seg} className="rounded-lg border border-gray-200 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
-                  {seg === "warung" ? "Warung (kelontong)" : "Konter (digital)"}
-                </p>
-                <p className="mt-1 font-mono text-base font-bold tabular-nums">
-                  {formatIDR(Number(row?.revenue ?? 0))}
-                </p>
-                <p className="text-xs text-blue-600">Bersih {formatIDR(Number(row?.net_profit ?? 0))}</p>
-                <p className="mt-0.5 text-xs text-gray-500">{Number(row?.tx_count ?? 0)} transaksi</p>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function StatCard({ label, value, sub, accent, warn }: {
-  label: string;
-  value: string;
-  sub?: string;
-  accent?: "blue";
-  warn?: boolean;
-}) {
-  return (
-    <div className={`rounded-lg border p-3 ${
-      warn ? "border-red-500/40 bg-red-500/5" : "border-gray-200 bg-white"
-    }`}>
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">{label}</p>
-      <p className={`mt-1 font-mono text-lg font-bold tabular-nums ${
-        warn ? "text-red-600" : accent === "blue" ? "text-blue-600" : "text-gray-900"
-      }`}>{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-gray-500">{sub}</p>}
     </div>
   );
 }
