@@ -1,21 +1,88 @@
 @import "tailwindcss";
 
-@theme inline {
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-geist-mono);
+@theme {
+  /* Typography */
+  --font-sans: var(--font-plus-jakarta), var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Surfaces & Neutrals */
+  --color-canvas: #FAF7F2;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F4F1EA;
+  --color-ink: #141414;
+  --color-ink-secondary: #2D2D32;
+  --color-ink-muted: #6B6B6B;
+  --color-border-hairline: rgba(20, 20, 20, 0.06);
+
+  /* Domain Semantic Accents (Rapport Palette) */
+  --color-warung: #2C5545;       /* Forest Green: Warung retail, positive deltas, healthy stock */
+  --color-warung-ink: #1B3B2E;   /* Deep green text on soft tint (AAA contrast) */
+  --color-warung-soft: #E5F0EB;
+
+  --color-konter: #C84B28;       /* Terracotta: Konter digital, pending webhooks, variance/low-stock alerts */
+  --color-konter-ink: #8C2D14;   /* Deep terracotta text on soft tint (AAA contrast) */
+  --color-konter-soft: #FCEAE4;
+
+  --color-target: #E8BE4A;       /* Warm Mustard: shift quotas, progress rings, open-amount tiers */
+  --color-target-ink: #5C4406;   /* Deep amber text on soft tint (AAA contrast) */
+  --color-target-soft: #FBF3D9;
+
+  --color-neutral-soft: #EDEDEC;
+
+  /* Geometry */
+  --radius-bento: 1.625rem;      /* 26px outer bento cards */
+  --radius-tile: 1.125rem;       /* 18px inner wallet/metric tiles */
+  --radius-pill: 9999px;         /* Nav tabs, dock, buttons, badges */
+
+  /* Shadows */
+  --shadow-bento: 0 12px 32px -14px rgba(20, 20, 20, 0.06);
+  --shadow-dock: 0 18px 40px -10px rgba(20, 20, 20, 0.24);
 }
 
-/* Tema terang biru-putih (2026-07) — aksen biru #1877F2, font Inter */
+/* Warm Ambient Canvas Background */
+.bg-rapport-canvas {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(circle at 8% 10%, rgba(243, 194, 158, 0.30) 0%, transparent 42%),
+    radial-gradient(circle at 92% 88%, rgba(164, 208, 186, 0.30) 0%, transparent 45%),
+    radial-gradient(circle at 50% 45%, rgba(255, 253, 248, 0.85) 0%, transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Frosted Bento Card Surface */
+.bento-frosted {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--color-border-hairline);
+  border-radius: var(--radius-bento);
+  box-shadow: var(--shadow-bento);
+}
+
+/* Enforce aligned IDR currency columns */
+.idr-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Hide scrollbars for clean tab overflow */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 html {
   color-scheme: light;
 }
 
 body {
-  background: #f0f2f5;
-  color: #050505;
-  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
 }
 
 ::selection {
-  background: rgba(24, 119, 242, 0.25);
+  background: rgba(44, 85, 69, 0.20);
+  color: #141414;
 }

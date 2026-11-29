@@ -8,15 +8,18 @@ import { supabase } from "@/lib/supabase";
 type Branch = { id: string; name: string; code: string };
 type BranchCtx = {
   branches: Branch[];
-  branchId: string | null;       // cabang yang sedang aktif (untuk scoping query/insert)
+  branchId: string | null;       // concrete active branch (for branch-scoped queries/inserts)
   setBranchId: (id: string) => void;
-  isSuper: boolean;              // super-admin (bisa pindah cabang)
+  viewAllBranches: boolean;      // super-admin toggle for Overview ("All Branches" vs selected branch)
+  setViewAllBranches: (v: boolean) => void;
+  isSuper: boolean;              // super-admin (can switch branches & view All Branches)
   ready: boolean;
   reloadBranches: () => Promise<void>;
 };
 
 const Ctx = createContext<BranchCtx | null>(null);
 const STORAGE_KEY = "pos_selected_branch";
+const ALL_BRANCHES_KEY = "pos_view_all_branches";
 
 export function useBranch(): BranchCtx {
   const c = useContext(Ctx);
@@ -27,6 +30,7 @@ export function useBranch(): BranchCtx {
 export function BranchProvider({ children }: { children: ReactNode }) {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchIdState] = useState<string | null>(null);
+  const [viewAllBranches, setViewAllBranchesState] = useState(false);
   const [isSuper, setIsSuper] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -54,8 +58,11 @@ export function BranchProvider({ children }: { children: ReactNode }) {
           ? saved
           : (list.find((b) => b.code === "utama")?.id ?? list[0]?.id ?? null);
         setBranchIdState(valid);
+        const savedAll = typeof window !== "undefined" ? localStorage.getItem(ALL_BRANCHES_KEY) : null;
+        setViewAllBranchesState(savedAll === null ? true : savedAll === "true");
       } else {
         setBranchIdState(profile?.branch_id ?? null);
+        setViewAllBranchesState(false);
       }
       setReady(true);
     })();
@@ -66,8 +73,24 @@ export function BranchProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") localStorage.setItem(STORAGE_KEY, id);
   }
 
+  function setViewAllBranches(v: boolean) {
+    setViewAllBranchesState(v);
+    if (typeof window !== "undefined") localStorage.setItem(ALL_BRANCHES_KEY, String(v));
+  }
+
   return (
-    <Ctx.Provider value={{ branches, branchId, setBranchId, isSuper, ready, reloadBranches: async () => { await loadBranches(); } }}>
+    <Ctx.Provider
+      value={{
+        branches,
+        branchId,
+        setBranchId,
+        viewAllBranches,
+        setViewAllBranches,
+        isSuper,
+        ready,
+        reloadBranches: async () => { await loadBranches(); },
+      }}
+    >
       {children}
     </Ctx.Provider>
   );

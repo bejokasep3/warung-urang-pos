@@ -10,19 +10,36 @@ export default function Home() {
 
   useEffect(() => {
     (async () => {
-      const sb = supabase();
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) { router.replace("/login"); return; }
-      const { data: profile } = await sb
-        .from("profiles").select("role, is_active").eq("id", user.id).single();
-      if (!profile || !profile.is_active) { router.replace("/login"); return; }
-      router.replace(profile.role === "owner" ? "/owner" : "/dashboard");
+      try {
+        const sb = supabase();
+        const { data: { user }, error: userError } = await sb.auth.getUser();
+        if (userError || !user) {
+          router.replace("/login");
+          return;
+        }
+        const { data: profile, error: profError } = await sb
+          .from("profiles")
+          .select("role, is_active")
+          .eq("id", user.id)
+          .single();
+
+        if (profError || !profile || !profile.is_active) {
+          router.replace("/login");
+          return;
+        }
+        router.replace(profile.role === "owner" ? "/owner" : "/dashboard");
+      } catch {
+        router.replace("/login");
+      }
     })();
   }, [router]);
 
   return (
-    <main className="flex flex-1 items-center justify-center">
-      <Spinner />
+    <main className="min-h-screen flex flex-1 items-center justify-center bg-canvas">
+      <div className="flex flex-col items-center gap-3">
+        <Spinner />
+        <p className="text-xs text-ink-muted font-medium">Memuat workspace...</p>
+      </div>
     </main>
   );
 }

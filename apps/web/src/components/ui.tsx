@@ -195,3 +195,6 @@ export function EmptyState({ message }: { message: string }) {
 export const tableClass = "w-full text-left text-sm";
 export const thClass = "border-b border-gray-200 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500";
 export const tdClass = "border-b border-gray-200/70 px-3 py-2 text-gray-700";
+
+// Export modern Rapport design system primitives
+export * from "./ui/index";

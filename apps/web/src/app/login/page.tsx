@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Store } from "lucide-react";
+import { Store, ShieldCheck, AlertCircle } from "lucide-react";
 import { usernameToEmail, APP_NAME } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
 import { Button, Input, Field } from "@/components/ui";
@@ -48,48 +48,75 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center gap-2">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-600 text-white shadow-lg shadow-blue-600/30">
-            <Store size={24} />
+    <main className="min-h-screen flex flex-1 items-center justify-center p-4 bg-canvas selection:bg-target selection:text-ink">
+      <div className="w-full max-w-sm space-y-6">
+        {/* Branding header */}
+        <div className="flex flex-col items-center text-center gap-2.5">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ink text-white shadow-bento border border-white/10">
+            <Store size={26} className="text-target" />
           </div>
-          <h1 className="text-xl font-bold tracking-tight">{APP_NAME}</h1>
-          <p className="text-sm text-gray-600">Masuk sebagai admin / owner</p>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-ink font-display">
+              {APP_NAME}
+            </h1>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Admin & Owner Management Console
+            </p>
+          </div>
         </div>
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 rounded-lg border border-gray-200 bg-white p-6"
-        >
-          <Field label="Username">
-            <Input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="admin"
-              autoCapitalize="none"
-              autoCorrect="off"
-              required
-            />
-          </Field>
-          <Field label="PIN (6 digit)">
-            <Input
-              type="password"
-              inputMode="numeric"
-              minLength={6}
-              maxLength={6}
-              pattern="\d{6}"
-              title="PIN 6 digit angka"
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              placeholder="••••••"
-              required
-            />
-          </Field>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <Button type="submit" disabled={loading} className="w-full">
-            {loading ? "Memeriksa..." : "Masuk"}
-          </Button>
-        </form>
+
+        {/* Login form card */}
+        <div className="bento-frosted p-6 rounded-bento space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Field label="Username">
+              <Input
+                value={username}
+                onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                placeholder="admin"
+                autoCapitalize="none"
+                autoCorrect="off"
+                required
+                className="bg-surface-subtle"
+              />
+            </Field>
+
+            <Field label="PIN (6 Digit)">
+              <Input
+                type="password"
+                inputMode="numeric"
+                minLength={6}
+                maxLength={6}
+                pattern="\d{6}"
+                title="PIN 6 digit angka"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="••••••"
+                required
+                className="tracking-widest font-mono text-center text-base bg-surface-subtle"
+              />
+            </Field>
+
+            {error && (
+              <div className="rounded-xl bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-600 flex items-center gap-2">
+                <AlertCircle size={15} className="shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-ink hover:bg-black text-white font-bold py-2.5 rounded-xl shadow-xs transition-all"
+            >
+              {loading ? "Memverifikasi..." : "Masuk ke Sistem"}
+            </Button>
+          </form>
+
+          <div className="pt-3 border-t border-border-hairline flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">
+            <ShieldCheck size={13} className="text-warung" />
+            <span>Multi-store role-based access control</span>
+          </div>
+        </div>
       </div>
     </main>
   );
