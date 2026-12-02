@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { formatIDR } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
-import { colors } from "@/lib/theme";
+import { colors, radii } from "@/lib/theme";
 import { NumPad } from "@/components/numpad";
 
 type Field = "konter" | "warung";
 
 export default function OpeningCashScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { photoPath, branchId } = useLocalSearchParams<{ photoPath: string; branchId: string }>();
   const [konter, setKonter] = useState("");
   const [warung, setWarung] = useState("");
@@ -54,26 +56,36 @@ export default function OpeningCashScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}>
       <View style={styles.top}>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>BUKA SHIFT</Text>
+        </View>
         <Text style={styles.title}>Saldo Awal Kas</Text>
-        <Text style={styles.subtitle}>Hitung uang tunai tiap laci, ketuk untuk pilih.</Text>
+        <Text style={styles.subtitle}>Hitung uang tunai tiap laci, ketuk kartu untuk memilih.</Text>
 
         <View style={styles.row}>
           <Box
             label="Konter (digital)"
+            segment="konter"
             value={konterNum}
             active={active === "konter"}
             onPress={() => setActive("konter")}
           />
           <Box
             label="Warung (kelontong)"
+            segment="warung"
             value={warungNum}
             active={active === "warung"}
             onPress={() => setActive("warung")}
           />
         </View>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        {error ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.error}>{error}</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.bottom}>
@@ -82,6 +94,7 @@ export default function OpeningCashScreen() {
           style={[styles.button, loading && { opacity: 0.5 }]}
           onPress={startShift}
           disabled={loading}
+          accessibilityRole="button"
         >
           <Text style={styles.buttonText}>{loading ? "Memulai shift..." : "Mulai Shift"}</Text>
         </TouchableOpacity>
@@ -90,37 +103,109 @@ export default function OpeningCashScreen() {
   );
 }
 
-function Box({ label, value, active, onPress }: {
-  label: string; value: number; active: boolean; onPress: () => void;
+function Box({ label, segment, value, active, onPress }: {
+  label: string; segment: "konter" | "warung"; value: number; active: boolean; onPress: () => void;
 }) {
+  const isKonter = segment === "konter";
+  const accentColor = isKonter ? colors.konter : colors.warung;
+  const activeBg = isKonter ? colors.konterSoft : colors.warungSoft;
+  const activeLabelColor = isKonter ? colors.konterInk : colors.warungInk;
+
   return (
-    <TouchableOpacity style={[styles.box, active && styles.boxActive]} onPress={onPress}>
-      <Text style={[styles.boxLabel, active && { color: colors.accent }]}>{label}</Text>
+    <TouchableOpacity
+      style={[
+        styles.box,
+        active && { borderColor: accentColor, backgroundColor: activeBg },
+      ]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+    >
+      <View style={styles.boxLabelRow}>
+        <View style={[styles.dot, { backgroundColor: accentColor }]} />
+        <Text style={[styles.boxLabel, active && { color: activeLabelColor }]} numberOfLines={1}>
+          {label}
+        </Text>
+      </View>
       <Text style={styles.boxValue}>{formatIDR(value)}</Text>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: 64, paddingBottom: 24, paddingHorizontal: 24 },
+  container: {
+    flex: 1,
+    paddingHorizontal: 22,
+    backgroundColor: colors.canvas,
+  },
   top: { flex: 1, justifyContent: "center", gap: 10 },
-  title: { fontSize: 22, fontWeight: "800", textAlign: "center", color: colors.text },
-  subtitle: { fontSize: 13, color: colors.textMuted, textAlign: "center", marginBottom: 10 },
+  badge: {
+    alignSelf: "center",
+    backgroundColor: colors.warungSoft,
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginBottom: 2,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.warungInk,
+    letterSpacing: 1.5,
+  },
+  title: { fontSize: 24, fontWeight: "900", textAlign: "center", color: colors.ink, letterSpacing: -0.4 },
+  subtitle: { fontSize: 13, color: colors.inkMuted, textAlign: "center", marginBottom: 10 },
   row: { flexDirection: "row", gap: 10 },
   box: {
-    flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 2,
-    backgroundColor: colors.field, paddingVertical: 14, paddingHorizontal: 12, gap: 4,
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: colors.borderHairline,
+    borderRadius: radii.card,
+    backgroundColor: colors.surface,
+    paddingVertical: 16,
+    paddingHorizontal: 14,
+    gap: 6,
+    shadowColor: "#141414",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    elevation: 1,
   },
-  boxActive: { borderColor: colors.accent, backgroundColor: colors.card },
+  boxLabelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
   boxLabel: {
-    fontSize: 10, fontWeight: "700", letterSpacing: 1,
-    textTransform: "uppercase", color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.inkMuted,
+    flexShrink: 1,
   },
-  boxValue: { fontSize: 20, fontWeight: "800", color: colors.text },
+  boxValue: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: colors.ink,
+    fontVariant: ["tabular-nums"],
+  },
   bottom: { gap: 14 },
   button: {
-    backgroundColor: colors.primary, borderRadius: 2, paddingVertical: 15, alignItems: "center",
+    backgroundColor: colors.ink,
+    borderRadius: radii.pill,
+    paddingVertical: 16,
+    alignItems: "center",
+    shadowColor: "#141414",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    elevation: 4,
   },
-  buttonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
-  error: { color: colors.danger, fontSize: 13, textAlign: "center" },
+  buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
+  errorBox: {
+    backgroundColor: colors.konterSoft,
+    borderRadius: radii.tile,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginTop: 4,
+  },
+  error: { color: colors.konterInk, fontSize: 12, fontWeight: "700", textAlign: "center" },
 });

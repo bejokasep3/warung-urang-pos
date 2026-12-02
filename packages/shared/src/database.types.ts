@@ -1794,6 +1794,14 @@ export type Database = {
           total_tx: number
         }[]
       }
+      staff_brankas_to_laci: {
+        Args: {
+          p_amount: number
+          p_note?: string
+          p_segment: string
+        }
+        Returns: undefined
+      }
       staff_topup_deposit_from_cash: {
         Args: {
           p_amount: number

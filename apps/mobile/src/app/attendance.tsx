@@ -2,14 +2,16 @@ import { useRef, useState } from "react";
 import {
   ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { decode } from "base64-arraybuffer";
 import { supabase } from "@/lib/supabase";
-import { colors } from "@/lib/theme";
+import { colors, radii } from "@/lib/theme";
 
 export default function AttendanceScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { branchId } = useLocalSearchParams<{ branchId: string }>();
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
@@ -55,31 +57,43 @@ export default function AttendanceScreen() {
   }
 
   if (!permission) {
-    return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.warung} />
+      </View>
+    );
   }
 
   if (!permission.granted) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.title}>Izin Kamera</Text>
-        <Text style={styles.subtitle}>
-          Absensi shift butuh foto selfie. Izinkan akses kamera untuk lanjut.
-        </Text>
-        <TouchableOpacity style={styles.button} onPress={requestPermission}>
-          <Text style={styles.buttonText}>Izinkan Kamera</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={handleLogout}>
-          <Text style={styles.linkText}>Keluar</Text>
-        </TouchableOpacity>
+      <View style={[styles.center, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
+        <View style={styles.permissionCard}>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>ABSENSI SHIFT</Text>
+          </View>
+          <Text style={styles.title}>Izin Kamera Diperlukan</Text>
+          <Text style={styles.subtitle}>
+            Absensi shift butuh foto selfie sebagai bukti check-in. Izinkan akses kamera untuk lanjut.
+          </Text>
+          <TouchableOpacity style={styles.button} onPress={requestPermission}>
+            <Text style={styles.buttonText}>Izinkan Kamera</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleLogout} style={{ marginTop: 4 }}>
+            <Text style={styles.linkText}>Keluar dari akun</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}>
       <View style={styles.header}>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>SELFIE CHECK-IN</Text>
+        </View>
         <Text style={styles.title}>Absensi Shift</Text>
-        <Text style={styles.subtitle}>Ambil selfie sebagai bukti mulai shift</Text>
+        <Text style={styles.subtitle}>Ambil foto selfie sebagai bukti mulai shift</Text>
       </View>
 
       <View style={styles.cameraWrap}>
@@ -90,7 +104,11 @@ export default function AttendanceScreen() {
         )}
       </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <View style={styles.errorBox}>
+          <Text style={styles.error}>{error}</Text>
+        </View>
+      ) : null}
 
       {photo ? (
         <View style={styles.row}>
@@ -105,17 +123,23 @@ export default function AttendanceScreen() {
             style={[styles.button, { flex: 1 }, uploading && { opacity: 0.5 }]}
             onPress={confirmPhoto}
             disabled={uploading}
+            accessibilityRole="button"
           >
             <Text style={styles.buttonText}>{uploading ? "Mengunggah..." : "Lanjut"}</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <TouchableOpacity style={styles.shutterWrap} onPress={takePhoto}>
+        <TouchableOpacity
+          style={styles.shutterWrap}
+          onPress={takePhoto}
+          accessibilityRole="button"
+          accessibilityLabel="Ambil foto selfie"
+        >
           <View style={styles.shutter} />
         </TouchableOpacity>
       )}
 
-      <TouchableOpacity onPress={handleLogout}>
+      <TouchableOpacity onPress={handleLogout} style={styles.logoutLinkBtn} accessibilityRole="button">
         <Text style={styles.linkText}>Keluar dari akun</Text>
       </TouchableOpacity>
     </View>
@@ -123,29 +147,98 @@ export default function AttendanceScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, paddingTop: 64, gap: 16 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
-  header: { alignItems: "center" },
-  title: { fontSize: 20, fontWeight: "800", color: colors.text },
-  subtitle: { fontSize: 13, color: colors.textMuted, textAlign: "center", marginTop: 4 },
+  container: {
+    flex: 1,
+    paddingHorizontal: 22,
+    gap: 16,
+    backgroundColor: colors.canvas,
+  },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    backgroundColor: colors.canvas,
+  },
+  permissionCard: {
+    width: "100%",
+    backgroundColor: colors.surface,
+    borderRadius: radii.bento,
+    borderWidth: 1,
+    borderColor: colors.borderHairline,
+    padding: 24,
+    alignItems: "center",
+    gap: 12,
+  },
+  header: { alignItems: "center", gap: 4 },
+  badge: {
+    backgroundColor: colors.warungSoft,
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginBottom: 4,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.warungInk,
+    letterSpacing: 1.5,
+  },
+  title: { fontSize: 22, fontWeight: "900", color: colors.ink, letterSpacing: -0.4 },
+  subtitle: { fontSize: 13, color: colors.inkMuted, textAlign: "center" },
   cameraWrap: {
-    flex: 1, borderRadius: 2, overflow: "hidden",
-    borderWidth: 2, borderColor: colors.primary,
+    flex: 1,
+    borderRadius: 28,
+    overflow: "hidden",
+    borderWidth: 3,
+    borderColor: colors.ink,
+    backgroundColor: colors.ink,
+    shadowColor: "#141414",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
+    elevation: 6,
   },
   camera: { flex: 1 },
-  row: { flexDirection: "row", gap: 12 },
+  row: { flexDirection: "row", gap: 10 },
   shutterWrap: {
-    alignSelf: "center", width: 72, height: 72, borderRadius: 36,
-    borderWidth: 4, borderColor: colors.primary, alignItems: "center", justifyContent: "center",
+    alignSelf: "center",
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 4,
+    borderColor: colors.warung,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#141414",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    elevation: 4,
   },
-  shutter: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primary },
+  shutter: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.warung },
   button: {
-    backgroundColor: colors.primary, borderRadius: 2, paddingVertical: 14,
-    paddingHorizontal: 20, alignItems: "center",
+    backgroundColor: colors.ink,
+    borderRadius: radii.pill,
+    paddingVertical: 15,
+    paddingHorizontal: 22,
+    alignItems: "center",
   },
-  buttonText: { color: "#fff", fontWeight: "700" },
-  buttonSecondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  buttonSecondaryText: { color: colors.text, fontWeight: "700" },
-  linkText: { color: colors.textMuted, textAlign: "center", fontSize: 13, padding: 4 },
-  error: { color: colors.danger, textAlign: "center", fontSize: 13 },
+  buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
+  buttonSecondary: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderHairline,
+  },
+  buttonSecondaryText: { color: colors.ink, fontWeight: "800", fontSize: 14 },
+  logoutLinkBtn: { minHeight: 44, justifyContent: "center", alignItems: "center" },
+  linkText: { color: colors.inkMuted, textAlign: "center", fontSize: 13, fontWeight: "600", padding: 6 },
+  errorBox: {
+    backgroundColor: colors.konterSoft,
+    borderRadius: radii.tile,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  error: { color: colors.konterInk, textAlign: "center", fontSize: 12, fontWeight: "700" },
 });

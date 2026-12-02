@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Delete } from "lucide-react-native";
 import { colors } from "@/lib/theme";
 
 const ROWS: string[][] = [
@@ -9,7 +10,7 @@ const ROWS: string[][] = [
 ];
 
 /**
- * Numpad angka kustom — dipakai di seluruh input nominal (top up, saldo,
+ * Numpad angka kustom - dipakai di seluruh input nominal (top up, saldo,
  * tutup shift) supaya keyboard sistem tidak pernah muncul dan menutupi layar.
  */
 export function NumPad({
@@ -23,17 +24,43 @@ export function NumPad({
     <View style={styles.pad}>
       {ROWS.map((row, r) => (
         <View key={r} style={styles.row}>
-          {row.map((key) => (
-            <Pressable
-              key={key}
-              onPress={() => (key === "del" ? onDelete() : onDigit(key))}
-              style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
-            >
-              <Text style={[styles.keyText, key === "del" && styles.keyDel]}>
-                {key === "del" ? "⌫" : key}
-              </Text>
-            </Pressable>
-          ))}
+          {row.map((key) => {
+            const isDel = key === "del";
+            const isTripleZero = key === "000";
+            return (
+              <Pressable
+                key={key}
+                onPress={() => (isDel ? onDelete() : onDigit(key))}
+                accessibilityRole="button"
+                accessibilityLabel={isDel ? "Hapus angka" : `Angka ${key}`}
+                style={({ pressed }) => [
+                  styles.key,
+                  isDel && styles.keyDelBg,
+                  pressed && styles.keyPressed,
+                ]}
+              >
+                {({ pressed }) =>
+                  isDel ? (
+                    <Delete
+                      size={22}
+                      color={pressed ? colors.surface : colors.inkMuted}
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <Text
+                      style={[
+                        styles.keyText,
+                        isTripleZero && styles.keySmallText,
+                        pressed && styles.keyTextPressed,
+                      ]}
+                    >
+                      {key}
+                    </Text>
+                  )
+                }
+              </Pressable>
+            );
+          })}
         </View>
       ))}
     </View>
@@ -44,11 +71,38 @@ const styles = StyleSheet.create({
   pad: { gap: 8 },
   row: { flexDirection: "row", gap: 8 },
   key: {
-    flex: 1, height: 56, borderRadius: 2,
-    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
-    alignItems: "center", justifyContent: "center",
+    flex: 1,
+    height: 54,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.borderHairline,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: colors.ink,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
-  keyPressed: { backgroundColor: colors.primaryDark, borderColor: colors.primary },
-  keyText: { fontSize: 24, fontWeight: "600", color: colors.text },
-  keyDel: { fontSize: 20, color: colors.textMuted },
+  keyDelBg: {
+    backgroundColor: colors.surfaceSubtle,
+  },
+  keyPressed: {
+    backgroundColor: colors.ink,
+    borderColor: colors.ink,
+  },
+  keyText: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: colors.ink,
+    fontVariant: ["tabular-nums"],
+  },
+  keySmallText: {
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  keyTextPressed: {
+    color: colors.surface,
+  },
 });

@@ -31,13 +31,53 @@ export default function Gate() {
 
   return (
     <View style={styles.container}>
-      <ActivityIndicator size="large" color={colors.primary} />
-      <Text style={styles.text}>WARUNG-URANG</Text>
+      <View style={styles.logoMark}>
+        <Text style={styles.logoMarkText}>W</Text>
+      </View>
+      <Text style={styles.text}>warung urang</Text>
+      <Text style={styles.sub}>KASIR POS</Text>
+      <ActivityIndicator size="small" color={colors.warung} style={{ marginTop: 12 }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  text: { fontSize: 18, fontWeight: "700", color: colors.accent },
+  container: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.canvas,
+    gap: 6,
+  },
+  logoMark: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: colors.ink,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+    shadowColor: "#141414",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  logoMarkText: {
+    fontSize: 24,
+    fontWeight: "900",
+    color: "#FFFFFF",
+  },
+  text: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: colors.ink,
+    letterSpacing: -0.5,
+  },
+  sub: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.inkMuted,
+    letterSpacing: 3,
+  },
 });

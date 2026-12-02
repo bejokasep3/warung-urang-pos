@@ -3,11 +3,12 @@ import {
   Animated, Keyboard, Pressable, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Delete } from "lucide-react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { usernameToEmail } from "@pos-kita/shared";
 import { supabase } from "@/lib/supabase";
-import { colors } from "@/lib/theme";
+import { colors, radii } from "@/lib/theme";
 
 const PIN_LENGTH = 6;
 const LAST_USERNAME_KEY = "last_username";
@@ -42,7 +43,7 @@ export default function LoginScreen() {
     const idx = pin.length - 1;
     if (idx >= 0 && idx < PIN_LENGTH) {
       Animated.sequence([
-        Animated.timing(dotScales[idx], { toValue: 1.45, duration: 80, useNativeDriver: true }),
+        Animated.timing(dotScales[idx], { toValue: 1.4, duration: 80, useNativeDriver: true }),
         Animated.timing(dotScales[idx], { toValue: 1, duration: 80, useNativeDriver: true }),
       ]).start();
     }
@@ -130,11 +131,11 @@ export default function LoginScreen() {
       {/* ── Brand lockup ── */}
       <View style={styles.brand}>
         <View style={styles.logoMark}>
-          <Text style={styles.logoMarkText}>POS</Text>
+          <Text style={styles.logoMarkText}>W</Text>
         </View>
         <View style={styles.brandText}>
-          <Text style={styles.appName}>WARUNG-URANG</Text>
-          <Text style={styles.appSub}>KASIR STAFF</Text>
+          <Text style={styles.appName}>warung urang</Text>
+          <Text style={styles.appSub}>KASIR POS</Text>
         </View>
       </View>
 
@@ -153,15 +154,22 @@ export default function LoginScreen() {
             onSubmitEditing={() => { setEditingName(false); Keyboard.dismiss(); }}
             onBlur={() => setEditingName(false)}
             placeholder="ketuk untuk mengisi username"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.inkMuted}
             editable={!loading}
           />
         ) : (
-          <Pressable onPress={() => setEditingName(true)} style={styles.usernameRow}>
+          <Pressable
+            onPress={() => setEditingName(true)}
+            style={styles.usernameRow}
+            accessibilityRole="button"
+            accessibilityLabel="Ubah username"
+          >
             <Text style={[styles.usernameValue, !hasUsername && styles.usernamePlaceholder]}>
-              {hasUsername ? username : "— ketuk untuk isi username —"}
+              {hasUsername ? username : "Ketuk untuk isi username"}
             </Text>
-            <Text style={styles.usernameEditBadge}>UBAH</Text>
+            <View style={styles.usernameEditBadge}>
+              <Text style={styles.usernameEditBadgeText}>UBAH</Text>
+            </View>
           </Pressable>
         )}
       </View>
@@ -188,31 +196,55 @@ export default function LoginScreen() {
         </View>
 
         {/* Status / error */}
-        <Text style={[styles.statusText, error ? styles.statusError : null]}>
-          {loading ? "Memeriksa..." : error || (hasUsername ? "Masukkan PIN" : "Isi username terlebih dulu")}
-        </Text>
+        <View style={styles.statusWrap}>
+          <Text style={[styles.statusText, error ? styles.statusError : null]}>
+            {loading ? "Memeriksa kredensial..." : error || (hasUsername ? "Masukkan 6 digit PIN" : "Isi username terlebih dulu")}
+          </Text>
+        </View>
 
         {/* Numpad */}
         <View style={styles.pad}>
           {PAD_ROWS.map((row, r) => (
             <View key={r} style={styles.padRow}>
-              {row.map((key, i) => (
-                <Pressable
-                  key={i}
-                  onPress={() => pressKey(key)}
-                  disabled={key === "" || loading}
-                  style={({ pressed }) => [
-                    styles.padKey,
-                    key !== "" && styles.padKeyDefined,
-                    pressed && key !== "" && styles.padKeyPressed,
-                    key === "" && styles.padKeyEmpty,
-                  ]}
-                >
-                  <Text style={[styles.padKeyText, key === "del" && styles.padDelText]}>
-                    {key === "del" ? "⌫" : key}
-                  </Text>
-                </Pressable>
-              ))}
+              {row.map((key, i) => {
+                const isDel = key === "del";
+                const isEmpty = key === "";
+                return (
+                  <Pressable
+                    key={i}
+                    onPress={() => pressKey(key)}
+                    disabled={isEmpty || loading}
+                    accessibilityRole="button"
+                    accessibilityLabel={isDel ? "Hapus digit PIN" : key}
+                    style={({ pressed }) => [
+                      styles.padKey,
+                      !isEmpty && styles.padKeyDefined,
+                      isDel && styles.padKeyDelBg,
+                      pressed && !isEmpty && styles.padKeyPressed,
+                      isEmpty && styles.padKeyEmpty,
+                    ]}
+                  >
+                    {({ pressed }) =>
+                      isDel ? (
+                        <Delete
+                          size={22}
+                          color={pressed ? colors.surface : colors.inkMuted}
+                          strokeWidth={2}
+                        />
+                      ) : (
+                        <Text
+                          style={[
+                            styles.padKeyText,
+                            pressed && !isEmpty && styles.padKeyTextPressed,
+                          ]}
+                        >
+                          {key}
+                        </Text>
+                      )
+                    }
+                  </Pressable>
+                );
+              })}
             </View>
           ))}
         </View>
@@ -224,8 +256,8 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.bg,
-    paddingHorizontal: 28,
+    backgroundColor: colors.canvas,
+    paddingHorizontal: 24,
   },
 
   // Brand
@@ -233,58 +265,62 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    marginBottom: 32,
+    marginBottom: 26,
   },
   logoMark: {
-    width: 52,
-    height: 52,
-    borderRadius: 2,
-    backgroundColor: colors.primary,
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: colors.ink,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 8,
+    shadowColor: "#141414",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    elevation: 6,
   },
   logoMarkText: {
-    color: "#fff",
+    color: "#FFFFFF",
     fontWeight: "900",
-    fontSize: 14,
-    letterSpacing: 2,
+    fontSize: 22,
   },
   brandText: {
     gap: 2,
   },
   appName: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "900",
-    color: colors.text,
-    letterSpacing: 3,
+    color: colors.ink,
+    letterSpacing: -0.6,
   },
   appSub: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: colors.textMuted,
-    letterSpacing: 3,
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.inkMuted,
+    letterSpacing: 2.5,
   },
 
-  // Identitas
+  // Identitas Bento Card
   identity: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 2,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 6,
+    borderColor: colors.borderHairline,
+    borderRadius: radii.bento,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    gap: 8,
+    shadowColor: "#141414",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    elevation: 2,
   },
   identityLabel: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: "800",
-    color: colors.textMuted,
-    letterSpacing: 2,
+    color: colors.inkMuted,
+    letterSpacing: 1.8,
     textTransform: "uppercase",
   },
   usernameRow: {
@@ -295,110 +331,126 @@ const styles = StyleSheet.create({
   },
   usernameValue: {
     fontSize: 17,
-    fontWeight: "700",
-    color: colors.text,
+    fontWeight: "800",
+    color: colors.ink,
     flex: 1,
   },
   usernamePlaceholder: {
-    color: colors.textMuted,
-    fontWeight: "400",
+    color: colors.inkMuted,
+    fontWeight: "500",
     fontSize: 14,
   },
   usernameEditBadge: {
-    fontSize: 9,
+    backgroundColor: colors.warungSoft,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  usernameEditBadgeText: {
+    fontSize: 10,
     fontWeight: "800",
-    letterSpacing: 1.5,
-    color: colors.accent,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    letterSpacing: 1,
+    color: colors.warungInk,
   },
   usernameInput: {
     fontSize: 17,
-    fontWeight: "700",
-    color: colors.text,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.accent,
+    fontWeight: "800",
+    color: colors.ink,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.warung,
     paddingVertical: 4,
-    letterSpacing: 0.5,
   },
 
   spacer: { flex: 1 },
 
   // PIN area
   pinArea: {
-    gap: 20,
+    gap: 18,
   },
   dotsRow: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 20,
+    gap: 18,
   },
   dot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: "transparent",
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: colors.borderHairline,
+    backgroundColor: colors.surface,
   },
   dotFilled: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 4,
-    elevation: 4,
+    backgroundColor: colors.warung,
+    borderColor: colors.warung,
+    shadowColor: colors.warung,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  statusWrap: {
+    minHeight: 22,
+    alignItems: "center",
+    justifyContent: "center",
   },
   statusText: {
     textAlign: "center",
     fontSize: 13,
-    color: colors.textMuted,
-    minHeight: 18,
-    letterSpacing: 0.3,
+    fontWeight: "600",
+    color: colors.inkMuted,
   },
   statusError: {
-    color: colors.danger,
-    fontWeight: "600",
+    color: colors.konter,
+    fontWeight: "700",
   },
 
   // Numpad
   pad: {
-    gap: 8,
+    gap: 9,
   },
   padRow: {
     flexDirection: "row",
-    gap: 8,
+    gap: 9,
   },
   padKey: {
     flex: 1,
-    height: 68,
-    borderRadius: 2,
+    height: 64,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
   padKeyDefined: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderHairline,
+    shadowColor: "#141414",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  padKeyDelBg: {
+    backgroundColor: colors.surfaceSubtle,
   },
   padKeyEmpty: {
     backgroundColor: "transparent",
   },
   padKeyPressed: {
-    backgroundColor: colors.field,
-    borderColor: colors.accent,
+    backgroundColor: colors.ink,
+    borderColor: colors.ink,
   },
   padKeyText: {
-    fontSize: 26,
-    fontWeight: "400",
-    color: colors.text,
+    fontSize: 25,
+    fontWeight: "600",
+    color: colors.ink,
     fontVariant: ["tabular-nums"],
   },
   padDelText: {
     fontSize: 20,
-    color: colors.textMuted,
+    color: colors.inkMuted,
+  },
+  padKeyTextPressed: {
+    color: "#FFFFFF",
   },
 });
